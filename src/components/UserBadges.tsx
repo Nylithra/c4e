@@ -466,8 +466,8 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
             className={
               showTextLabels
                 ? 'inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-full border text-[12px] font-semibold tracking-wide transition-transform cursor-pointer hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                : 'relative inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border transition-transform cursor-pointer hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2 after:content-[\'\']'
-            }
+                : 'badge-icon relative inline-flex h-[18px] w-[18px] min-h-[18px] min-w-[18px] items-center justify-center rounded-full border transition-transform cursor-pointer hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2 after:content-[\'\']'
+              }
           >
             {renderIcon(badge, showTextLabels ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5')}
             {showTextLabels && <span>{badge.label}</span>}

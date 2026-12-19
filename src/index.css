@@ -1459,8 +1459,8 @@ code.user-text {
  * uygulanıyor; metin içi bağlantılar (`p` ve `.user-text` içindekiler) hariç, çünkü
  * onlar satırın parçası ve yükseltilirse satır aralığı bozulur.
  */
-button:not(.c4e-nostretch),
-[role="button"]:not(.c4e-nostretch),
+button:not(.c4e-nostretch):not(.badge-icon),
+[role="button"]:not(.c4e-nostretch):not(.badge-icon),
 select {
   min-height: 40px;
 }
