@@ -54,7 +54,9 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
   const handleCreateNew = () => {
     const trimmed = searchQuery.trim();
     if (!trimmed) return;
-    const newCat = addCustomCategory(trimmed, '🏷️', username);
+    /* Emoji seçilmediyse kategori emojisiz kalıyor; hepsine aynı etiket emojisini
+       basmak kategorileri birbirinden ayırt edilemez hâle getiriyordu. */
+    const newCat = addCustomCategory(trimmed, '', username);
     setCategories(getStoredCategories());
     onSelectCategory(newCat.id, newCat.name);
     setSearchQuery('');
@@ -73,7 +75,7 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
       ? {
           id: selectedCategoryId,
           name: selectedCategoryName || selectedCategoryId,
-          icon: '🏷️'
+          icon: ''
         }
       : null);
 
@@ -93,7 +95,7 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
           <Tag className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
           {currentCategory ? (
             <div className="flex items-center gap-1.5 truncate">
-              <span>{currentCategory.icon || '🏷️'}</span>
+              <span className="c4e-glyph">{currentCategory.icon || ''}</span>
               <span className="font-semibold text-white truncate">{currentCategory.name}</span>
             </div>
           ) : (

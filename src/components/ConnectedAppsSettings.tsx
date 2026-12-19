@@ -26,8 +26,12 @@ export const ConnectedAppsSettings: React.FC<{ language: 'tr' | 'en' }> = ({ lan
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [authorizations, scopes] = await Promise.all([fetchAuthorizations(), fetchScopes()]);
-    setList(authorizations);
+    setError(null);
+    const [result, scopes] = await Promise.all([fetchAuthorizations(), fetchScopes()]);
+    /* Liste alınamadıysa sebep gösteriliyor; eskiden hata boş listeye çevriliyor ve
+       ekran "bağlı uygulama yok" diyordu. */
+    setList(result.ok ? result.authorizations : []);
+    if (!result.ok) setError(result.error || null);
     setScopeInfo(Object.fromEntries(scopes.map((s) => [s.key, s])));
     setLoading(false);
   }, []);
@@ -57,8 +61,29 @@ export const ConnectedAppsSettings: React.FC<{ language: 'tr' | 'en' }> = ({ lan
     );
   }
 
+  /* Hata bandı HER durumda çizilebilsin diye boş-durum erken dönüşünden önce. */
+  const errorBanner = error ? (
+    <div
+      role="alert"
+      className="mb-3 flex items-start gap-2 rounded-xl border border-c4e-danger/35 bg-c4e-danger/10 px-3.5 py-3 text-[13px] leading-relaxed text-c4e-danger"
+    >
+      <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-none" />
+      <span className="flex-1">{error}</span>
+      <button
+        type="button"
+        onClick={() => void load()}
+        className="flex-none rounded-lg border border-c4e-danger/35 px-2 py-0.5 text-[12px] font-semibold hover:bg-c4e-danger/15 cursor-pointer"
+      >
+        {tr ? 'Yeniden dene' : 'Retry'}
+      </button>
+    </div>
+  ) : null;
+
   if (list.length === 0) {
     return (
+      <div>
+        {errorBanner}
+        {!error && (
       <div className="c4e-empty px-5 py-10 text-center">
         <div className="c4e-card mx-auto mb-3 flex h-11 w-11 items-center justify-center text-zinc-600">
           <Puzzle className="h-5 w-5" />
@@ -72,11 +97,14 @@ export const ConnectedAppsSettings: React.FC<{ language: 'tr' | 'en' }> = ({ lan
             : 'Applications you grant access to your Code4Ever account appear here, and you can revoke them from here.'}
         </p>
       </div>
+        )}
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {errorBanner}
       {list.map((item) => (
         <div key={item.app.client_id} className="c4e-card p-4 space-y-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -132,12 +160,6 @@ export const ConnectedAppsSettings: React.FC<{ language: 'tr' | 'en' }> = ({ lan
         </div>
       ))}
 
-      {error && (
-        <p className="user-text flex items-center gap-1.5 text-[13px] text-rose-300">
-          <AlertCircle className="h-3 w-3 flex-shrink-0" />
-          {error}
-        </p>
-      )}
     </div>
   );
 };

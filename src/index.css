@@ -211,18 +211,6 @@
   --color-rose-800: oklch(0.26 0 0);
   --color-rose-900: oklch(0.20 0 0);
   --color-rose-950: oklch(0.155 0 0);
-  /* amber */
-  --color-amber-50: oklch(0.985 0 0);
-  --color-amber-100: oklch(0.96 0 0);
-  --color-amber-200: oklch(0.92 0 0);
-  --color-amber-300: oklch(0.86 0 0);
-  --color-amber-400: oklch(0.80 0 0);
-  --color-amber-500: oklch(0.48 0 0);
-  --color-amber-600: oklch(0.42 0 0);
-  --color-amber-700: oklch(0.34 0 0);
-  --color-amber-800: oklch(0.26 0 0);
-  --color-amber-900: oklch(0.20 0 0);
-  --color-amber-950: oklch(0.155 0 0);
   /* orange */
   --color-orange-50: oklch(0.985 0 0);
   --color-orange-100: oklch(0.96 0 0);
@@ -235,18 +223,31 @@
   --color-orange-800: oklch(0.26 0 0);
   --color-orange-900: oklch(0.20 0 0);
   --color-orange-950: oklch(0.155 0 0);
-  /* emerald */
-  --color-emerald-50: oklch(0.985 0 0);
-  --color-emerald-100: oklch(0.96 0 0);
-  --color-emerald-200: oklch(0.92 0 0);
-  --color-emerald-300: oklch(0.86 0 0);
-  --color-emerald-400: oklch(0.80 0 0);
-  --color-emerald-500: oklch(0.48 0 0);
-  --color-emerald-600: oklch(0.42 0 0);
-  --color-emerald-700: oklch(0.34 0 0);
-  --color-emerald-800: oklch(0.26 0 0);
-  --color-emerald-900: oklch(0.20 0 0);
-  --color-emerald-950: oklch(0.155 0 0);
+
+  /* ================================================================
+   * ANLAM TAŞIYAN RENKLER — nötre eşlenmiyor
+   * ================================================================
+   *
+   * Palet gri, çünkü eski arayüzdeki renklerin çoğu SÜSTÜ: mavi bir simge mavi
+   * olduğu için bir şey anlatmıyordu. Ama hepsi süs değil. "Çevrim içi", "başarılı",
+   * "uyarı" ve "hata"nın siyah-beyaz karşılığı yok; o dördünü griye çevirmek bilgi
+   * siliyor, sadeleştirmiyor. Arayüz de bu yüzden soluk görünüyordu.
+   *
+   * Bu yüzden `amber` (uyarı/ayrıcalık) ve `emerald` (çevrim içi/başarı) aileleri
+   * yukarıdaki listeden ÇIKARILDI; Tailwind'in gerçek renklerine geri döndüler.
+   * `red` zaten hiç eşlenmemişti. Geri kalan dokuz aile gri kalıyor.
+   *
+   * Aşağıdakiler ise doğrudan adlandırılmış jetonlar: yeni yazılan kod rengi
+   * "mavi" diye değil, ne anlattığıyla çağırsın diye. Rozet renkleri burada DEĞİL —
+   * onlar `UserBadges.tsx` içinde satır içi stil olarak basılıyor ki tema ne olursa
+   * olsun değişmesinler.
+   */
+  --color-c4e-danger: #ff5a5a;
+  --color-c4e-warning: #f0a93b;
+  --color-c4e-success: #3ecf8e;
+  --color-c4e-online: #3ecf8e;
+  --color-c4e-info: #1d9bf0;
+  --color-c4e-accent: #8b7cff;
 }
 
 :root {
@@ -462,14 +463,19 @@
 /*
  * Emoji simgesi (kategori şeridi, hata bildirimi ve şikâyet seçicileri).
  *
- * Kullanıcı kendi kategorisine istediği emojiyi koyabiliyor ve emoji doğası gereği
- * renkli. Tek renkli arayüzde bir avuç renkli emoji en göze batan şey oluyordu;
- * `grayscale` onları temanın griliğine çekiyor. Simge KALDIRILMIYOR — anlamı taşımaya
- * devam ediyor, yalnızca rengi gidiyor. Hafif bir parlaklık artışı, griye düşen koyu
- * emojilerin siyah zeminde kaybolmasını engelliyor.
+ * BURADA ARTIK `grayscale` YOK.
+ *
+ * Emoji griye çekildiğinde 🚨 ile ⚠️ ile 🔒 birbirinden ayırt edilemez hâle geliyordu:
+ * hepsi aynı gri lekeydi ve seçici, altındaki yazıyı okumadan kullanılamıyordu. Arayüzün
+ * soluk görünmesinin sebeplerinden biri de buydu. Emojinin rengi süs değil, onu tanınır
+ * kılan şeyin ta kendisi.
+ *
+ * Sınıf duruyor: emoji boyunu yazıya oturtuyor ve koyu zeminde kaybolan birkaç karanlık
+ * emojiyi bir tık öne çıkarıyor. Tema griliğini emoji taşımıyor, çevresi taşıyor.
  */
 .c4e-glyph {
-  filter: grayscale(1) brightness(1.45) contrast(0.95);
+  filter: saturate(1.05) brightness(1.08);
+  line-height: 1;
 }
 
 /* Yatay kaydırma çubuklarını gizler (sekme/etiket şeritleri için). */

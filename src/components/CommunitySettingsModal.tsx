@@ -71,6 +71,8 @@ export const CommunitySettingsModal: React.FC<CommunitySettingsModalProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /* Banner için AYRI ref: tek ref paylaşılırsa iki düğme aynı girdiyi tetikler. */
+  const bannerInputRef = useRef<HTMLInputElement>(null);
 
   // Keep the form in sync when a different community is opened in the same modal instance.
   useEffect(() => {
@@ -106,9 +108,15 @@ export const CommunitySettingsModal: React.FC<CommunitySettingsModalProps> = ({
     const validation = validateFileSize(file, currentUser);
     if (!validation.isValid) {
       notifyFileSizeExceeded(validation);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      /* Reddedilen dosya HANGİ girdiden geldiyse o temizleniyor: tek ref sıfırlanırsa
+         aynı dosya diğer düğmeden ikinci kez seçilemiyordu. */
+      const sourceRef = type === 'banner' ? bannerInputRef : fileInputRef;
+      if (sourceRef.current) sourceRef.current.value = '';
       return;
     }
+
+    /* Aynı dosya art arda seçilebilsin diye girdi her seferinde boşaltılıyor. */
+    e.target.value = '';
 
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -153,7 +161,11 @@ export const CommunitySettingsModal: React.FC<CommunitySettingsModalProps> = ({
       handle: `@${cleanHandle}`,
       description: description ? sanitizeText(description, 300) : '',
       avatar_url: sanitizeUrl(avatarUrl) || community.avatar_url,
-      banner_url: bannerUrl ? sanitizeUrl(bannerUrl) : undefined,
+      /*
+       * Boş değer `undefined` DEĞİL, boş metin: `undefined` "bu alana dokunma" demek,
+       * yani kapağı silen kullanıcının eylemi sessizce yok sayılıyordu.
+       */
+      banner_url: bannerUrl ? sanitizeUrl(bannerUrl) : '',
       is_private: isPrivate,
       updated_at: new Date().toISOString()
     };
@@ -337,6 +349,95 @@ export const CommunitySettingsModal: React.FC<CommunitySettingsModalProps> = ({
                     {language === 'tr' ? 'Maks 15MB (JPEG, PNG, WebP). Dahili editör ile kırpılabilir.' : 'Max 15MB. Can be cropped with in-site editor.'}
                   </p>
                 </div>
+              </div>
+            </div>
+
+            {/*
+              TOPLULUK BANNERI — YÜKLEME.
+
+              `handleImageFileSelect`, `cropperType` ve `banner_url` kaydı zaten vardı
+              ama hiçbir arayüz onları ÇAĞIRMIYORDU: banner yalnızca topluluk ilk
+              kurulurken, elle yazılan bir adresten gelebiliyordu ve sonradan hiç
+              değiştirilemiyordu. Kırpıcı 'banner' en-boy oranını da zaten destekliyor.
+            */}
+            <div className="c4e-well p-4 space-y-4">
+              <label className="text-xs font-bold text-zinc-300 font-mono block">
+                {language === 'tr' ? 'Topluluk Kapak Görseli (Banner):' : 'Community Banner:'}
+              </label>
+
+              <div className="space-y-3">
+                <div className="h-28 w-full overflow-hidden rounded-2xl border border-white/[0.09] bg-white/[0.03]">
+                  {bannerUrl || community.banner_url ? (
+                    <img
+                      src={bannerUrl || community.banner_url}
+                      alt={language === 'tr' ? 'Kapak önizlemesi' : 'Banner preview'}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-[13px] font-mono text-zinc-600">
+                      {language === 'tr' ? 'Kapak görseli yok' : 'No banner yet'}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="file"
+                    ref={bannerInputRef}
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleImageFileSelect(e, 'banner')}
+                    disabled={!isOwner}
+                  />
+                  <button
+                    type="button"
+                    disabled={!isOwner}
+                    onClick={() => bannerInputRef.current?.click()}
+                    className="c4e-ghost px-3 py-1.5 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{language === 'tr' ? 'Bilgisayardan Kapak Yükle' : 'Upload Banner'}</span>
+                  </button>
+
+                  {bannerUrl && (
+                    <button
+                      type="button"
+                      disabled={!isOwner}
+                      onClick={() => {
+                        setCropImageRaw(bannerUrl);
+                        setCropperType('banner');
+                        setIsCropperOpen(true);
+                      }}
+                      className="c4e-ghost px-3 py-1.5 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                      <span>{language === 'tr' ? 'Kırp / Yeniden Düzenle' : 'Crop / Edit'}</span>
+                    </button>
+                  )}
+
+                  {(bannerUrl || community.banner_url) && (
+                    <button
+                      type="button"
+                      disabled={!isOwner}
+                      onClick={() => {
+                        setBannerUrl('');
+                        setSuccessMessage(
+                          language === 'tr' ? 'Kapak görseli sıfırlandı.' : 'Banner reset.'
+                        );
+                      }}
+                      className="p-1.5 rounded-xl bg-white/[0.04] text-c4e-danger hover:bg-c4e-danger/10 border border-white/[0.07] text-xs transition-colors disabled:opacity-40 cursor-pointer"
+                      title={language === 'tr' ? 'Kapağı Sil' : 'Remove Banner'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-[13px] text-zinc-500 font-mono">
+                  {language === 'tr'
+                    ? 'Geniş (16:6) bir görsel en iyi sonucu verir. Maks 15MB.'
+                    : 'A wide (16:6) image works best. Max 15MB.'}
+                </p>
               </div>
             </div>
 

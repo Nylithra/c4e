@@ -85,7 +85,10 @@ function tsCevir(kod) {
 }
 
 const govde = tsCevir(
-  kesit(rozetKaynak, 'const BUILTIN_BADGES', 'export const UserBadges')
+  // Kesit `FALLBACK_BADGE_COLOR`'dan başlıyor: `getBadgeDetails` artık ona ve
+  // `tint`'e dayanıyor, `BUILTIN_BADGES`'ten başlayan eski kesit ikisini de dışarıda
+  // bırakıyor ve işlev çalışma anında tanımsız sabite çarpıyordu.
+  kesit(rozetKaynak, 'const FALLBACK_BADGE_COLOR', 'export const UserBadges')
     .replace('export const getBadgeDetails', 'const getBadgeDetails')
 );
 
@@ -401,12 +404,30 @@ const css = oku('src/index.css');
   kontrol('kirmizi disinda renkli oklch degeri kalmadi', [], kirmiziDisi);
 }
 
-for (const marka of ['blue', 'amber', 'emerald', 'purple', 'teal', 'rose']) {
-  dogru(`${marka} paleti notrlestirildi`,
+/*
+ * SÜS GRİ, ANLAM RENKLİ.
+ *
+ * Kural değişti: eskiden kırmızı dışında on iki ailenin hepsi nötre eşleniyordu.
+ * Sonuç fazla soluktu ve bilgi siliyordu — "çevrim içi", "başarılı" ve "uyarı"nın
+ * gri karşılığı yok. Artık üç aile rengini KORUYOR (red, amber, emerald), kalan
+ * dokuzu gri. Test ikisini de ayrı ayrı bekliyor, yoksa "renklendirdim" diye palet
+ * sessizce geri açılabilir.
+ */
+for (const marka of ['blue', 'indigo', 'violet', 'purple', 'fuchsia', 'sky', 'cyan', 'teal', 'rose', 'orange']) {
+  dogru(`${marka} paleti notrlestirildi (sustu)`,
     new RegExp(`--color-${marka}-500: oklch\\([\\d.]+ 0 0\\);`).test(css));
 }
-dogru('kirmizi palet DOKUNULMADI (uyari rengi korundu)',
-  !/--color-red-500: oklch/.test(css));
+for (const marka of ['red', 'amber', 'emerald']) {
+  dogru(`${marka} paleti DOKUNULMADI (anlam tasiyor)`,
+    !new RegExp(`--color-${marka}-\\d+: oklch`).test(css));
+}
+for (const jeton of ['danger', 'warning', 'success', 'online', 'info', 'accent']) {
+  dogru(`--color-c4e-${jeton} jetonu tanimli`,
+    new RegExp(`--color-c4e-${jeton}: #`).test(css));
+}
+dogru('emoji artik griye cevrilmiyor (c4e-glyph)',
+  !/\.c4e-glyph\s*\{[^}]*grayscale/.test(css),
+  css.slice(css.indexOf('.c4e-glyph {'), css.indexOf('.c4e-glyph {') + 120));
 
 // Beyaza dönen marka yüzeylerinin üstündeki metin koyu olmalı; beyaz kalsaydı
 // düğmeler boş dikdörtgen görünürdü.
@@ -462,6 +483,155 @@ dogru('kenar cubugundaki mavi-mor yer tutucu kaldirildi',
   !/from-blue-400 via-indigo-500 to-fuchsia-500/.test(oku('src/components/Sidebar.tsx')));
 dogru('kenar cubugu gercek C4E isaretini kullaniyor',
   /<BrandMark/.test(oku('src/components/Sidebar.tsx')));
+
+// =====================================================================
+// G. İKİNCİ TUR DÜZELTMELER
+// =====================================================================
+//
+// Hepsi kullanıcının bildirdiği somut şikâyetlere karşılık geliyor. Bir düzeltme geri
+// alındığında buradaki senaryolardan en az biri kırmızıya dönmeli; dönmüyorsa senaryo
+// yanlış yazılmış demektir.
+console.log('\nG — Ikinci tur duzeltmeler');
+
+const servis = oku('src/services/supabaseClient.ts');
+
+// G1. Kendi eylemine bildirim gitmiyor.
+{
+  const govdeBas = servis.indexOf('export async function sendNotificationService');
+  const gvd = servis.slice(govdeBas, govdeBas + 1600);
+  dogru('sendNotificationService self-bildirimi engelliyor',
+    /actor === recipient\)\s*return;/.test(gvd),
+    gvd.slice(0, 200));
+}
+dogru('triggerNotification (yerel yol) da self-bildirimi engelliyor',
+  /me === actorName\)\s*return;/.test(oku('src/App.tsx')));
+dogru('kendi ilanina basvuran bildirim almiyor',
+  /const selfApplication = /.test(servis) && /!selfApplication &&/.test(servis));
+
+// G2. Şikâyet UPSERT değil INSERT ile yazılıyor.
+//     UPSERT, PostgREST'te ON CONFLICT DO UPDATE'e çevriliyor ve UPDATE yetkisi
+//     istiyor; o yetki `post_reports` ve `system_error_reports` üzerinde yalnızca
+//     yöneticide. Üyenin şikâyeti bu yüzden RLS'e takılıyordu.
+dogru('resilientSupabaseInsert tanimli',
+  /export async function resilientSupabaseInsert/.test(servis));
+dogru('post_reports INSERT ile yaziliyor (upsert degil)',
+  /resilientSupabaseInsert\('post_reports'/.test(servis) &&
+  !/resilientSupabaseUpsert\('post_reports'/.test(servis));
+dogru('system_error_reports INSERT ile yaziliyor (upsert degil)',
+  /resilientSupabaseInsert\('system_error_reports'/.test(servis) &&
+  !/resilientSupabaseUpsert\('system_error_reports'/.test(servis));
+{
+  const bas = servis.indexOf('export async function resilientSupabaseInsert');
+  const gvd = servis.slice(bas, bas + 1800);
+  dogru('insert yolu 23505 i beklenen durum sayiyor',
+    /'23505'/.test(gvd) && /\.insert\(currentPayload\)/.test(gvd));
+  dogru('insert yolunun REST yedegi merge-duplicates GONDERMIYOR',
+    !/merge-duplicates/.test(gvd));
+}
+
+// G3. Başvuru sayısı satıra yazılıyor.
+/*
+ * Kontrol `countPayload`'in İÇİNE bakıyor.
+ *
+ * İlk yazdığım hâli yalnızca "`applications_count: updatedApps.length` dizgesi dosyada
+ * geçiyor mu" diye soruyordu ve o dizge YEREL kopyada (`updatedJob`) zaten vardı. Yani
+ * sütunu veritabanı güncellemesinden tamamen çıkarsam bile test yeşil kalıyordu —
+ * düzeltmeyi geri alıp denediğimde bunu gördüm. Artık sayacın gönderilen YÜKTE olması
+ * aranıyor.
+ */
+{
+  const bas = servis.indexOf('const countPayload = {');
+  const yuk = bas < 0 ? '' : servis.slice(bas, servis.indexOf('};', bas));
+  dogru('basvuruda applications_count veritabanina GONDERILEN yukte',
+    /applications_count: updatedApps\.length/.test(yuk), `countPayload: ${yuk.slice(0, 160)}`);
+  dogru('ilan guncellemesi countPayload kullaniyor',
+    /\.update\(countPayload\)/.test(servis));
+}
+dogru('ilan kartindaki basvuru sayisi Math.max kullaniyor',
+  /Math\.max\(Number\(job\.applications_count\) \|\| 0, job\.applications\?\.length \|\| 0\)/.test(
+    oku('src/components/JobListingsView.tsx')));
+
+// G4. DM: mesaj ve sohbet silme.
+dogru('clearConversationService tanimli', /export async function clearConversationService/.test(servis));
+dogru('deleteMessageService artik sonuc donduruyor',
+  /export async function deleteMessageService\([\s\S]{0,160}Promise<\{ success: boolean/.test(servis));
+{
+  const bas = servis.indexOf('export async function clearConversationService');
+  const gvd = servis.slice(bas, bas + 1600);
+  dogru('sohbet silme YALNIZCA kendi mesajlarini siliyor',
+    /\.ilike\('sender_username', me\)/.test(gvd), gvd.slice(0, 200));
+  dogru('sohbet silme yerel isaret birakiyor', /markConversationCleared\(conversationId\)/.test(gvd));
+}
+dogru('silme isaretinden eski mesajlar elenebiliyor',
+  /function dropClearedMessages/.test(servis) &&
+  /dropClearedMessages\(\s*conversationId/.test(servis));
+{
+  const dm = oku('src/components/DirectMessagesView.tsx');
+  dogru('sohbet listesinde silme dugmesi var', /setConversationToDelete\(conv\)/.test(dm));
+  dogru('acik sohbet basliginda da silme var', /Sohbeti Sil/.test(dm));
+  dogru('mesaj silme hatasi kullaniciya gosteriliyor', /setMessageActionError\(/.test(dm));
+}
+
+// G5. Rozetler.
+{
+  const rz = oku('src/components/UserBadges.tsx');
+  dogru('gonderide TEK rozet gosteriliyor',
+    /singleHighestWeightOnly \? uniqueList\.slice\(0, 1\)/.test(rz));
+  dogru('rozet rengi satir ici stil ile basiliyor (temadan bagimsiz)',
+    /style=\{badgeStyle\(badge\)\}/.test(rz) && /function badgeStyle/.test(rz));
+  dogru('agirliga dayali tek renk hiyerarsisi (emphasisOf) kaldirildi',
+    !/emphasisOf/.test(rz));
+  dogru('simge-rozet dairesi kuculdu (18px)', /h-\[18px\] w-\[18px\]/.test(rz));
+  dogru('kucuk daire dokunma hedefini korumak icin after halkasi kullaniyor',
+    /after:-inset-2/.test(rz));
+
+  // Yeni rozet gerçekten çözülüyor mu? Kaynaktan kesilen asıl kod ile sınanıyor.
+  const dk = getBadgeDetails({ id: 'verified_user' });
+  kontrol('Dogrulanmis Kullanici rozeti tanimli',
+    ['verified_user', 'Doğrulanmış Kullanıcı'],
+    [dk.id, dk.label]);
+  dogru('Dogrulanmis Kullanici rozetinin sabit rengi var', /^#[0-9a-f]{6}$/i.test(dk.color));
+  dogru('Dogrulanmis Gelistirici ayri bir rozet olarak duruyor',
+    getBadgeDetails({ id: 'verified_dev' }).id === 'verified_dev' &&
+    getBadgeDetails({ id: 'verified_dev' }).weight > dk.weight);
+  dogru('her yerlesik rozetin sabit rengi var',
+    ['c4e_dev', 'c4e_admin', 'git_plus', 'verified_dev', 'verified_user', 'spark', 'beta_home', 'normal_user']
+      .every((id) => /^#[0-9a-f]{6}$/i.test(getBadgeDetails({ id }).color)));
+  dogru('verified bayragi artik Dogrulanmis KULLANICI veriyor',
+    /hasId\('verified_user'\)\)\s*\{\s*normalizedList\.push\(getBadgeDetails\(\{ id: 'verified_user' \}/.test(rz));
+}
+dogru('gonderi akisinda rozet tek ile sinirli',
+  (oku('src/components/FeedView.tsx').match(/singleHighestWeightOnly=\{true\}/g) || []).length >= 2);
+
+// G6. Topluluk banner yükleme.
+{
+  const ayar = oku('src/components/CommunitySettingsModal.tsx');
+  dogru('topluluk ayarlarinda banner yukleme arayuzu var',
+    /bannerInputRef/.test(ayar) && /handleImageFileSelect\(e, 'banner'\)/.test(ayar));
+  dogru('banner silindiginde bos metin yaziliyor (undefined degil)',
+    /banner_url: bannerUrl \? sanitizeUrl\(bannerUrl\) : '',/.test(ayar));
+  const kur = oku('src/components/CommunitiesView.tsx');
+  dogru('topluluk kurarken de banner yuklenebiliyor', /shrinkImage\(file\)/.test(kur));
+  dogru('stok Unsplash varsayilanlari kaldirildi',
+    !/images\.unsplash\.com[^']*w=1200/.test(kur));
+}
+
+// G7. Geliştirici araçları: sessiz başarısızlık kalmadı.
+{
+  const dc = oku('src/services/devAppsClient.ts');
+  dogru('fetchApps artik null degil, sebebiyle birlikte sonuc donuyor',
+    /ok: boolean;\s*apps: DevApp\[\];/.test(dc) && !/\| null>/.test(dc.slice(dc.indexOf('export async function fetchApps'), dc.indexOf('export async function fetchApps') + 400)));
+  dogru('fetchAuthorizations da sebebi tasiyor',
+    /ok: boolean;\s*authorizations: Authorization\[\];/.test(dc));
+  dogru('503 (API yapilandirilmamis) ayrica aciklaniyor',
+    (dc.match(/SUPABASE_SERVICE_ROLE_KEY eksik/g) || []).length >= 2);
+  const dv = oku('src/components/public/DevAppsView.tsx');
+  dogru('DevAppsView yukleme hatasini gosteriyor', /setError\(result\.error \|\| null\)/.test(dv));
+  dogru('hata varken "uygulaman yok" bos durumu cizilmiyor',
+    /apps\.length === 0 && !creating && !error/.test(dv));
+  dogru('Bagli uygulamalar ekrani da hatayi gosteriyor',
+    /errorBanner/.test(oku('src/components/ConnectedAppsSettings.tsx')));
+}
 
 // =====================================================================
 console.log(`\n${gecen}/${gecen + kalan} senaryo gecti`);

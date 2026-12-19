@@ -424,14 +424,17 @@ export const FeedView: React.FC<FeedViewProps> = ({
   const combinedCategoryList = (() => {
     const map = new Map<string, { id: string; name: string; icon: string }>();
     dynamicCategories.forEach((c) => {
-      map.set(c.id, { id: c.id, name: c.name, icon: c.icon || '🏷️' });
+      /* Yer tutucu emoji ATANMIYOR. Çizim tarafı zaten simgesiz kategoriyi emojisiz
+         basıyor, ama liste burada '🏷️' ile dolduruluyordu; o yüzden koruma hiç
+         devreye girmiyor ve her kategori aynı etiket emojisiyle görünüyordu. */
+      map.set(c.id, { id: c.id, name: c.name, icon: c.icon || '' });
     });
     posts.forEach((p) => {
       if (p.category && !map.has(p.category)) {
         map.set(p.category, {
           id: p.category,
           name: p.category_name || p.category,
-          icon: '🏷️'
+          icon: ''
         });
       }
     });
@@ -1196,7 +1199,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                             <span className="text-xs text-zinc-600">·</span>
                             <button type="button" onClick={() => setFeedCategoryFilter(post.category!)} className="cursor-pointer">
                               <Badge variant="category" className="hover:bg-blue-500/20 transition-colors">
-                                <span>{postCategoryObj?.icon || '🏷️'}</span>
+                                <span className="c4e-glyph">{postCategoryObj?.icon || ''}</span>
                                 <span>{postCategoryObj?.name || post.category_name || post.category}</span>
                               </Badge>
                             </button>
@@ -1499,7 +1502,7 @@ export const FeedView: React.FC<FeedViewProps> = ({
                                   >
                                     {comment.author.display_name}
                                   </span>
-                                  <UserBadges user={commentAuthor} showTextLabels={false} />
+                                  <UserBadges user={commentAuthor} singleHighestWeightOnly={true} showTextLabels={false} />
                                   <span className="text-zinc-500 font-mono text-[12px]">
                                     @{comment.author.username}
                                   </span>

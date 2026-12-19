@@ -321,14 +321,41 @@ export const DevAppsView: React.FC<DevAppsViewProps> = ({ language, isAuthentica
       return;
     }
     setLoading(true);
+    setError(null);
     const [result, scopes] = await Promise.all([fetchApps(), fetchScopes()]);
     setScopeList(scopes);
-    if (result) {
+
+    /*
+     * YÜKLEME HATASI ARTIK GÖRÜNÜYOR.
+     *
+     * Burada `if (result)` vardı: liste alınamadığında hiçbir şey yapılmıyor, ekran
+     * "henüz uygulaman yok" boş durumuyla açılıyordu. Geliştirici de uygulamalarının
+     * silindiğini sanıyordu; oysa çoğu zaman sunucuda Geliştirici API'si hiç açık
+     * değildi ya da oturumu düşmüştü.
+     */
+    if (result.ok) {
       setApps(result.apps);
       setLimit(result.limit);
+    } else {
+      setApps([]);
+      setError(result.error || null);
     }
+
+    if (scopes.length === 0) {
+      /*
+       * Kapsam listesi boşsa uygulama oluşturma formu seçeneksiz açılır ve kullanıcı
+       * neden hiçbir yetki seçemediğini anlamaz. Bu da söyleniyor.
+       */
+      setError((prev) =>
+        prev ||
+        (tr
+          ? 'Yetki (scope) listesi sunucudan alınamadı; uygulama oluşturma formu eksik açılabilir.'
+          : 'The scope list could not be loaded; the create form may be incomplete.')
+      );
+    }
+
     setLoading(false);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, tr]);
 
   useEffect(() => {
     void load();
@@ -426,9 +453,19 @@ export const DevAppsView: React.FC<DevAppsViewProps> = ({ language, isAuthentica
             {secret && <SecretPanel secret={secret} tr={tr} onClose={() => setSecret(null)} />}
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-3 text-[13px] leading-relaxed text-rose-200">
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-c4e-danger/35 bg-c4e-danger/10 px-3.5 py-3 text-[13px] leading-relaxed text-c4e-danger"
+              >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-none" />
-                <span>{error}</span>
+                <span className="flex-1">{error}</span>
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  className="flex-none rounded-lg border border-c4e-danger/35 px-2 py-0.5 text-[12px] font-semibold hover:bg-c4e-danger/15 cursor-pointer"
+                >
+                  {tr ? 'Yeniden dene' : 'Retry'}
+                </button>
               </div>
             )}
 
@@ -439,7 +476,9 @@ export const DevAppsView: React.FC<DevAppsViewProps> = ({ language, isAuthentica
               </div>
             ) : (
               <div className="space-y-3">
-                {apps.length === 0 && !creating && (
+                {/* Hata varken "henüz uygulaman yok" YAZILMIYOR: liste alınamadıysa
+                    kaç uygulama olduğu bilinmiyor ve boş durum yanlış bilgi verirdi. */}
+                {apps.length === 0 && !creating && !error && (
                   <div className="c4e-empty px-6 py-14 text-center">
                     <div className="c4e-card mx-auto mb-3 flex h-12 w-12 items-center justify-center text-zinc-600">
                       <KeyRound className="h-5 w-5" />

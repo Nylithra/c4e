@@ -44,6 +44,8 @@ export const STORAGE_KEYS = {
   MESSAGES: 'c4e_supabase_messages',
   GROUPS: 'c4e_supabase_groups',
   DELETED_GROUPS: 'c4e_deleted_group_ids_v2',
+  /* Sohbet silme işaretleri: { [conversationId]: ISO tarih }. Bkz. clearConversationService. */
+  CLEARED_CONVERSATIONS: 'c4e_cleared_conversations_v1',
   GROUP_INVITES: 'c4e_supabase_group_invites',
   SUPABASE_CUSTOM_URL: 'c4e_custom_supabase_url',
   SUPABASE_CUSTOM_KEY: 'c4e_custom_supabase_anon_key',
@@ -960,6 +962,69 @@ export const ALLOWED_POST_COLUMNS = new Set([
   'is_deleted',
   'created_at'
 ]);
+
+/**
+ * YALNIZCA EKLEME YAPAN YAZMA YOLU.
+ *
+ * `resilientSupabaseUpsert` adı üstünde UPSERT yapıyor. PostgREST bunu
+ * `INSERT ... ON CONFLICT DO UPDATE` diye çeviriyor ve Postgres o ifade için satırda
+ * **UPDATE** yetkisi arıyor — çakışma olmasa bile.
+ *
+ * Şikâyet tablolarında UPDATE politikası bilerek yalnızca yöneticide:
+ *   post_reports_update_admin / system_error_reports_update_admin
+ * Yani sıradan bir üye şikâyet gönderdiğinde RLS yazmayı reddediyordu. Kayıt yerel
+ * kopyada duruyordu, bu yüzden şikâyet eden kendi ekranında görüyor ama MODERASYONA
+ * HİÇ DÜŞMÜYORDU. "Gönderi şikâyeti düşmüyor" tam olarak buydu.
+ *
+ * Şikâyet kimlikleri her gönderimde yeniden üretiliyor; birleştirilecek bir şey yok.
+ * Düz INSERT doğru yazma biçimi ve yalnızca INSERT politikasını istiyor — onu da
+ * şikâyet eden karşılıyor. 23505 (aynı kimlik zaten var) tekrar gönderim demek,
+ * başarı sayılıyor.
+ */
+export async function resilientSupabaseInsert(
+  table: string,
+  payload: Record<string, any>,
+  maxRetries = 4
+): Promise<{ success: boolean; data?: any; error?: string }> {
+  const client = getSupabaseClient();
+  const config = getSupabaseConfig();
+  const currentPayload = { ...payload };
+
+  if (client) {
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      const { data, error } = await client.from(table).insert(currentPayload).select();
+      if (!error) return { success: true, data };
+      if ((error as any).code === '23505') return { success: true };
+
+      const missingCol = (error.message || '').match(/Could not find the '([^']+)' column/i)?.[1];
+      if (missingCol && Object.prototype.hasOwnProperty.call(currentPayload, missingCol)) {
+        delete currentPayload[missingCol];
+        continue;
+      }
+      return { success: false, error: error.message || 'bilinmeyen veritabanı hatası' };
+    }
+    return { success: false, error: 'şema uyumsuzluğu: deneme hakkı bitti' };
+  }
+
+  if (config.url && config.anonKey) {
+    try {
+      const cleanUrl = config.url.replace(/\/+$/, '');
+      const response = await fetch(`${cleanUrl}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: await supabaseRestHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(currentPayload)
+      });
+      if (response.ok) return { success: true };
+      const errText = await response.text().catch(() => '');
+      if (errText.includes('23505')) return { success: true };
+      return { success: false, error: errText.slice(0, 300) || `HTTP ${response.status}` };
+    } catch (err: any) {
+      return { success: false, error: err?.message || String(err) };
+    }
+  }
+
+  return { success: false, error: 'Supabase bağlantısı yok' };
+}
 
 /**
  * Executes a Supabase table mutation with automatic adaptive schema retry.
@@ -2143,10 +2208,19 @@ export async function submitJobApplication(
     created_at: new Date().toISOString()
   };
 
-  // Only call local author callback if current user IS the author (e.g. self-test)
+  /*
+   * KENDİ İLANINA BAŞVURAN KENDİNE BİLDİRİM ALMAZ.
+   *
+   * Bu blok "oturumdaki kişi ilan sahibiyse bildir" diyordu. İlan sahibi KENDİ ilanına
+   * başvurduğunda bu koşul da tutuyor ve kişi "ilanınıza başvuruldu" bildirimini kendi
+   * eylemi için alıyordu. Başvuran ile sahip aynı kişiyse bildirim doğmuyor.
+   */
+  const selfApplication = cleanApplicant === (targetJob.author?.username || '').toLowerCase().trim();
+
   try {
     const localUser = loadStoredProfile();
     if (
+      !selfApplication &&
       localUser &&
       targetJob.author.username &&
       localUser.username.toLowerCase() === targetJob.author.username.toLowerCase() &&
@@ -2191,7 +2265,7 @@ export async function submitJobApplication(
   // Also push to local stored notifications if target author matches local user
   try {
     const localUser = loadStoredProfile();
-    if (localUser && targetJob.author.username && localUser.username.toLowerCase() === targetJob.author.username.toLowerCase()) {
+    if (!selfApplication && localUser && targetJob.author.username && localUser.username.toLowerCase() === targetJob.author.username.toLowerCase()) {
       const storedNotifs = loadStoredNotifications();
       if (!storedNotifs.some((n) => n.id === notification.id)) {
         saveStoredNotifications([notification, ...storedNotifs]);
@@ -2242,20 +2316,36 @@ export async function submitJobApplication(
         console.warn('Başvuru satırı yazılamadı:', appInsertErr.message);
       }
 
-      // Direct update on job_listings row
+      /*
+       * SAYAÇ DA YAZILIYOR — "kaç kişi başvurdu" bu yüzden görünmüyordu.
+       *
+       * Bu güncelleme yalnızca `applications` ve `applied_by` yazıyordu.
+       * `applications_count` sütununa hiç dokunulmadığı için satırda 0 kalıyordu.
+       * Başvuru gövdeleri (`applications`) ise anon/authenticated rollerinden sütun
+       * düzeyinde yetkiyle saklı; ilan listesi onu HİÇ okuyamıyor, sayıyı yalnızca
+       * `applications_count` üzerinden öğrenebiliyor. Sonuç: başvuru yapılmış bir
+       * ilanda herkese "0 başvuru" yazıyordu.
+       *
+       * Sahibi olmayan biri yazdığında `restrict_job_listing_updates` tetikleyicisi
+       * sayacı yine kendi hesabıyla değiştiriyor, yani buradaki değer güvenlik açığı
+       * değil: tetikleyici varsa onunki geçerli, yoksa (şema henüz uygulanmadıysa)
+       * doğru sayı yine de satıra düşüyor.
+       */
+      const countPayload = {
+        applications: updatedApps,
+        applied_by: appliedBy,
+        applications_count: updatedApps.length
+      };
+
       const { error: updateErr } = await client
         .from('job_listings')
-        .update({
-          applications: updatedApps,
-          applied_by: appliedBy
-        })
+        .update(countPayload)
         .eq('id', targetJob.id);
 
       if (updateErr) {
         await resilientSupabaseUpsert('job_listings', {
           id: targetJob.id,
-          applications: updatedApps,
-          applied_by: appliedBy
+          ...countPayload
         });
       }
 
@@ -2592,6 +2682,18 @@ export async function notifyPostInteraction(params: {
 export async function sendNotificationService(notification: NotificationItem): Promise<void> {
   const recipient = (notification.recipient_id || '').toLowerCase().trim();
   if (!recipient) return;
+
+  /*
+   * KENDİ EYLEMİNE BİLDİRİM GİTMEZ.
+   *
+   * Bu kontrol `notifyPostInteraction` içinde vardı ama ORASI tek giriş değil: iş
+   * başvurusu, proje takibi ve topluluk akışları `sendNotificationService`'i doğrudan
+   * çağırıyor. Kendi ilanına başvuran ya da kendi gönderisini paylaşan birine "size
+   * başvuruldu" düşüyordu. Kural artık tek ve son kapıda: alıcı ile eylemi yapan aynı
+   * kişiyse bildirim hiç doğmuyor — ne yerel olay, ne yayın, ne satır.
+   */
+  const actor = (notification.actor?.username || '').toLowerCase().trim();
+  if (actor && actor === recipient) return;
 
   // Abort if notification belongs to a deleted job listing
   if (notification.type === 'job_application' && isJobListingDeleted(notification.target_id)) {
@@ -3696,14 +3798,77 @@ function getOrCreateChatChannel(conversationId: string) {
   return channel;
 }
 
+/*
+ * SOHBET SİLME İŞARETLERİ.
+ *
+ * İkili bir sohbette "sohbeti sil" karşı tarafın kopyasını silemez; `messages` tablosunda
+ * DELETE yalnızca kendi mesajlarınıza açık (messages_delete_sender) ve öyle de kalmalı —
+ * aksi hâlde biri karşısındakinin yazdıklarını yok edebilirdi.
+ *
+ * Bu yüzden silme iki parçalı: KENDİ mesajlarınız veritabanından gerçekten siliniyor,
+ * sohbetin tamamı ise sizin tarafınızda bir TARİH İŞARETİyle kapanıyor. O tarihten eski
+ * her mesaj, nereden gelirse gelsin (yerel kopya ya da sunucudan yeniden çekim), sizin
+ * ekranınıza bir daha girmiyor. Yeni bir mesaj gelirse sohbet kendiliğinden geri dönüyor;
+ * "sil" bir engelleme değil, bir temizlik.
+ */
+export function loadConversationClearMarks(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CLEARED_CONVERSATIONS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, string>;
+      }
+    }
+  } catch {}
+  return {};
+}
+
+export function getConversationClearedAt(conversationId: string): number {
+  const stamp = loadConversationClearMarks()[conversationId];
+  if (!stamp) return 0;
+  const time = new Date(stamp).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+export function markConversationCleared(conversationId: string, when = new Date()): void {
+  try {
+    const marks = loadConversationClearMarks();
+    marks[conversationId] = when.toISOString();
+    localStorage.setItem(STORAGE_KEYS.CLEARED_CONVERSATIONS, JSON.stringify(marks));
+  } catch {}
+}
+
+export function unmarkConversationCleared(conversationId: string): void {
+  try {
+    const marks = loadConversationClearMarks();
+    if (!(conversationId in marks)) return;
+    delete marks[conversationId];
+    localStorage.setItem(STORAGE_KEYS.CLEARED_CONVERSATIONS, JSON.stringify(marks));
+  } catch {}
+}
+
+/** Silme işaretinden eski mesajları eler. Tek süzgeç, her yazma ve okuma yolunda. */
+function dropClearedMessages(conversationId: string, messages: ChatMessage[]): ChatMessage[] {
+  const clearedAt = getConversationClearedAt(conversationId);
+  if (!clearedAt) return messages;
+  return messages.filter((m) => {
+    const t = new Date(m?.created_at || 0).getTime();
+    return Number.isFinite(t) && t > clearedAt;
+  });
+}
+
 export function loadStoredMessages(conversationId: string): ChatMessage[] {
   try {
     const raw = localStorage.getItem(`${STORAGE_KEYS.MESSAGES}_${conversationId}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.filter(
-          (m) => m && typeof m === 'object' && m.id && m.sender_username && !(m as any).action
+        return dropClearedMessages(
+          conversationId,
+          parsed.filter(
+            (m) => m && typeof m === 'object' && m.id && m.sender_username && !(m as any).action
+          )
         );
       }
     }
@@ -3713,8 +3878,11 @@ export function loadStoredMessages(conversationId: string): ChatMessage[] {
 
 export function saveStoredMessages(conversationId: string, messages: ChatMessage[]): void {
   try {
-    const valid = (messages || []).filter(
-      (m) => m && typeof m === 'object' && m.id && m.sender_username && !(m as any).action
+    const valid = dropClearedMessages(
+      conversationId,
+      (messages || []).filter(
+        (m) => m && typeof m === 'object' && m.id && m.sender_username && !(m as any).action
+      )
     );
     localStorage.setItem(`${STORAGE_KEYS.MESSAGES}_${conversationId}`, JSON.stringify(valid));
   } catch {}
@@ -3794,11 +3962,21 @@ export async function fetchUserConversationsFromSupabase(
         if (convId.startsWith('dm_')) {
           const parts = convId.replace('dm_', '').split('_');
           const other = parts.find((p) => p.toLowerCase() !== cleanUser) || parts[0];
-          if (merged.length > 0) {
+          /*
+           * Önizleme SÜZÜLMÜŞ listeden okunuyor.
+           *
+           * `merged` sunucudan gelen her satırı taşıyor; sohbet silindiyse bunların
+           * eskileri zaten kaydedilmiyor. Ama önizleme burada `merged`'in sonundan
+           * alınırsa silinen sohbet, silinmiş mesajının metniyle listede geri belirirdi.
+           */
+          const visible = loadStoredMessages(convId);
+          if (visible.length > 0) {
             map[convId] = {
-              lastMessage: merged[merged.length - 1],
+              lastMessage: visible[visible.length - 1],
               otherUsername: other
             };
+          } else {
+            delete map[convId];
           }
         }
       });
@@ -4289,7 +4467,10 @@ export async function editMessageService(
   }
 }
 
-export async function deleteMessageService(conversationId: string, messageId: string): Promise<void> {
+export async function deleteMessageService(
+  conversationId: string,
+  messageId: string
+): Promise<{ success: boolean; error?: string }> {
   const current = loadStoredMessages(conversationId);
   const updated = current.filter((m) => m.id !== messageId);
   saveStoredMessages(conversationId, updated);
@@ -4316,12 +4497,77 @@ export async function deleteMessageService(conversationId: string, messageId: st
       });
     }
 
-    try {
-      await client.from('messages').delete().eq('id', messageId);
-    } catch (err) {
-      console.warn('Supabase message delete error:', err);
+    /*
+     * SONUÇ OKUNUYOR.
+     *
+     * supabase-js veritabanı hatasında FIRLATMAZ, `{ error }` DÖNDÜRÜR — bu try/catch
+     * hiçbir zaman devreye girmiyordu. RLS silmeyi reddettiğinde (başkasının mesajı)
+     * mesaj ekrandan kayboluyor, sayfa yenilenince geri geliyordu ve kimse nedenini
+     * görmüyordu. Artık çağıran taraf başarısızlığı öğreniyor.
+     */
+    const { error } = await client.from('messages').delete().eq('id', messageId);
+    if (error) {
+      // Yerel kopya geri alınıyor: aksi hâlde ekran ile veritabanı ayrışır.
+      saveStoredMessages(conversationId, current);
+      return { success: false, error: error.message };
     }
   }
+
+  return { success: true };
+}
+
+/**
+ * SOHBETİ SİL.
+ *
+ * Yapılan iş iki parçalı, çünkü yetki iki parçalı:
+ *   1. KENDİ mesajlarınız `messages` tablosundan gerçekten siliniyor. RLS yalnızca buna
+ *      izin veriyor (`messages_delete_sender`) ve doğrusu da bu — kimse karşısındakinin
+ *      yazdıklarını silememeli.
+ *   2. Sohbetin tamamı SİZİN tarafınızda tarih işaretiyle kapanıyor; karşı tarafın
+ *      kopyası duruyor ama sizin listenizden ve ekranınızdan çıkıyor.
+ *
+ * Sonrasında gelen YENİ bir mesaj sohbeti geri getiriyor.
+ */
+export async function clearConversationService(
+  conversationId: string,
+  currentUsername: string
+): Promise<{ success: boolean; removed: number; error?: string }> {
+  const me = (currentUsername || '').toLowerCase().trim();
+  if (!conversationId) return { success: false, removed: 0, error: 'sohbet kimliği yok' };
+
+  const local = loadStoredMessages(conversationId);
+  const mine = local.filter((m) => (m.sender_username || '').toLowerCase().trim() === me);
+
+  markConversationCleared(conversationId);
+  saveStoredMessages(conversationId, []);
+
+  try {
+    window.dispatchEvent(
+      new CustomEvent('c4e_message_broadcast', {
+        detail: { action: 'clear_conversation', conversation_id: conversationId }
+      })
+    );
+  } catch {}
+
+  const client = getSupabaseClient();
+  if (!client) return { success: true, removed: mine.length };
+
+  const { error } = await client
+    .from('messages')
+    .delete()
+    .eq('conversation_id', conversationId)
+    .ilike('sender_username', me);
+
+  if (error) {
+    /*
+     * İşaret DURUYOR: kullanıcı sohbeti kendi tarafında silmek istedi ve o isteğin
+     * yerine getirilmesi sunucudaki satırların silinmesine bağlı değil. Ama sonucu
+     * yine de bildiriyoruz, çünkü "karşı tarafta da silindi" demek yanlış olur.
+     */
+    return { success: false, removed: 0, error: error.message };
+  }
+
+  return { success: true, removed: mine.length };
 }
 
 // -------------------------------------------------------------
@@ -4864,7 +5110,7 @@ export async function reportSystemErrorInSupabase(
    * "kayıp" demek değil: "sunucuya ulaşmadı" demek. Arayüz bu ikisini ayırt edip
    * kullanıcıya doğrusunu söyleyebilsin diye ayrım burada korunuyor.
    */
-  const result = await resilientSupabaseUpsert('system_error_reports', payload);
+  const result = await resilientSupabaseInsert('system_error_reports', payload);
   return { success: result.success, id, error: result.error };
 }
 
@@ -5094,7 +5340,12 @@ export async function reportPostInSupabase(
    * aynı hata. Şikâyet moderasyon tablosuna hiç ulaşmasa bile kullanıcıya "iletildi"
    * deniyordu. Gerçek sonuç dönüyor; yerel kopya yine her hâlükârda saklanıyor.
    */
-  const result = await resilientSupabaseUpsert('post_reports', payload);
+  /*
+   * UPSERT DEĞİL, INSERT. Upsert `ON CONFLICT DO UPDATE`'e çevriliyor ve UPDATE yetkisi
+   * istiyor; `post_reports` üzerinde UPDATE yalnızca yöneticide. Şikâyet eden üye bu
+   * yüzden RLS'e takılıyor, kayıt moderasyona hiç ulaşmıyordu.
+   */
+  const result = await resilientSupabaseInsert('post_reports', payload);
   return { success: result.success, id, error: result.error };
 }
 

@@ -302,7 +302,15 @@ export const JobListingsView: React.FC<JobListingsViewProps> = ({
 
                     <div className="c4e-card flex items-center gap-1.5 px-2.5 py-1">
                       <span className="text-[12px] uppercase text-zinc-500">{language === 'tr' ? 'Başvuru:' : 'Applications:'}</span>
-                      <span className="text-white font-bold">{job.applications_count || job.applications?.length || 0}</span>
+                      {/*
+                        `||` yerine `Math.max`: ilk değer 0 olduğunda `||` ikinciye
+                        düşüyordu, ama ikisi de aynı gerçeğin iki ölçüsü. Satırdaki
+                        sayaç başvuruları GÖREMEYEN için tek kaynak, dizinin uzunluğu
+                        ise görebilen için. Büyük olan doğru olanı.
+                      */}
+                      <span className="text-white font-bold">
+                        {Math.max(Number(job.applications_count) || 0, job.applications?.length || 0)}
+                      </span>
                     </div>
                   </div>
 

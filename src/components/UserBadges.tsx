@@ -8,8 +8,39 @@ export interface NormalizedBadge {
   label: string;
   description: string;
   weight: number;
+  /** Rozetin SABİT rengi (hex). Boşsa `FALLBACK_BADGE_COLOR` kullanılır. */
   color: string;
   icon: 'code' | 'shield' | 'check' | 'star' | 'home' | 'sparkles' | 'award' | 'git';
+}
+
+/**
+ * ROZET RENKLERİ TEMADAN BAĞIMSIZ.
+ *
+ * Arayüzün geri kalanı nötr siyah-beyaz; rozet ise bir NİŞAN, platformdaki tek
+ * "renkli" şey olması doğru. Bu yüzden renkler Tailwind paletinden değil buradan
+ * geliyor ve satır içi stil olarak basılıyor: tema değişse, palet yeniden eşlense
+ * ya da sayfa açık temada açılsa bile rozet aynı rengi gösteriyor.
+ *
+ * Değerler koyu zeminde okunacak şekilde seçildi; zemin ve çerçeve aynı rengin
+ * düşük saydamlıklı hâli, böylece sekiz rozet yan yana geldiğinde bile sayfa
+ * dağılmıyor.
+ */
+const FALLBACK_BADGE_COLOR = '#9aa0a6';
+
+/** Hex rengi, verilen saydamlıkla `rgba()` hâline getirir. */
+function tint(hex: string, alpha: number): string {
+  const clean = (hex || '').replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean.split('').map((c) => c + c).join('')
+      : clean.length === 6
+      ? clean
+      : '';
+  if (!full) return `rgba(154, 160, 166, ${alpha})`;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 interface UserBadgesProps {
@@ -43,6 +74,8 @@ interface BuiltinBadge {
   description: string;
   weight: number;
   icon: NormalizedBadge['icon'];
+  /** Rozetin kendi sabit rengi. Temadan, paletten ve açık/koyu modundan bağımsız. */
+  color: string;
   /** Birebir eşleşmesi kabul edilen ek kimlikler. */
   aliasIds: string[];
   /** Birebir eşleşmesi kabul edilen ek etiketler (küçük harf). */
@@ -57,6 +90,7 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
       'Code4Ever platformunun geliştirilmesine ve kodlanmasına katkıda bulunan yazılımcı geliştirici rozeti.',
     weight: 10,
     icon: 'code',
+    color: '#8b7cff',
     aliasIds: [],
     aliasLabels: ['code4ever developer', 'c4e developer']
   },
@@ -66,7 +100,8 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
     description:
       'Code4Ever yönetim ve topluluk moderasyon ekibine verilen resmi yetkili unvan rozeti.',
     weight: 9,
-    icon: 'check',
+    icon: 'shield',
+    color: '#ff5a5a',
     aliasIds: [],
     aliasLabels: ['code4ever yetkilisi', 'c4e yetkilisi', 'code4ever yetkili']
   },
@@ -77,6 +112,7 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
       'Code4Ever Projesine üyelik veya abonelik yolu ile destek veren kullanıcılara verilen destekçi rozetidir.',
     weight: 8,
     icon: 'git',
+    color: '#f0a93b',
     aliasIds: ['gitplus'],
     aliasLabels: ['git+', 'git plus']
   },
@@ -87,8 +123,9 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
       'Kimliği ve geliştirici profili resmi olarak doğrulanmış üyelere verilen onay rozeti.',
     weight: 8,
     icon: 'check',
+    color: '#1d9bf0',
     aliasIds: ['verified', 'verified_system'],
-    aliasLabels: ['doğrulanmış geliştirici', 'doğrulanmış üye']
+    aliasLabels: ['doğrulanmış geliştirici']
   },
   {
     id: 'spark',
@@ -97,8 +134,28 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
       'Code4Ever açık kaynak projesine maddi destekte bulunan özel Spark destekçi rozetidir. 250MB tek seferde dosya yükleme ayrıcalığı tanır.',
     weight: 7,
     icon: 'sparkles',
+    color: '#ff8f3c',
     aliasIds: ['c4e_spark'],
     aliasLabels: ['spark', 'spark destekçi', 'destekçi']
+  },
+  {
+    /*
+     * DOĞRULANMIŞ KULLANICI — yeni.
+     *
+     * "Doğrulanmış Geliştirici" kimliği ve geliştirici profili onaylanmış üyeye
+     * verilen üst rozet. Sıradan bir hesabın gerçek bir kişiye ait olduğunun
+     * doğrulanması ise ayrı ve daha hafif bir şey; ikisi tek rozete sıkıştığında
+     * "doğrulanmış" kelimesi anlamını kaybediyordu.
+     */
+    id: 'verified_user',
+    label: 'Doğrulanmış Kullanıcı',
+    description:
+      'Hesabın gerçek bir kişiye ait olduğu Code4Ever tarafından doğrulanmış üyelere verilen onay rozetidir.',
+    weight: 5,
+    icon: 'check',
+    color: '#4ec9b0',
+    aliasIds: ['verified_account', 'verified_member'],
+    aliasLabels: ['doğrulanmış kullanıcı', 'doğrulanmış üye', 'doğrulanmış hesap']
   },
   {
     id: 'beta_home',
@@ -107,6 +164,8 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
       'Code4Ever platformunun erken aşama kapalı beta test sürecine katılıp platforma destek veren üyelere verilen yeşil ev rozetidir.',
     weight: 6,
     icon: 'home',
+    /* Açıklaması "yeşil ev rozeti" diyor; renk o sözü tutuyor. */
+    color: '#3ecf8e',
     aliasIds: ['beta', 'beta_user', 'closed_beta'],
     aliasLabels: ['kapalı beta katılımcısı', 'yeşil ev', 'beta katılımcısı', 'beta']
   },
@@ -116,6 +175,7 @@ const BUILTIN_BADGES: BuiltinBadge[] = [
     description: 'Code4Ever topluluğunun kayıtlı aktif üye rozeti.',
     weight: 1,
     icon: 'star',
+    color: '#9aa0a6',
     aliasIds: [],
     aliasLabels: ['normal kullanıcı']
   }
@@ -165,19 +225,24 @@ export const getBadgeDetails = (
       label: badgeInput.label && !matchedDef.isDefault ? badgeInput.label : matchedDef.label,
       description: matchedDef.description || badgeInput.description || `${matchedDef.label} rozetidir.`,
       weight: matchedDef.weight || 6,
-      color: badgeInput.color && badgeInput.color !== '#3b82f6' ? badgeInput.color : matchedDef.color,
+      color:
+        (badgeInput.color && badgeInput.color !== '#3b82f6' ? badgeInput.color : matchedDef.color) ||
+        builtinForInput?.color ||
+        FALLBACK_BADGE_COLOR,
       icon: normalizeIcon(matchedDef.icon) || 'award'
     };
   }
 
-  // 2. Yerleşik rozet.
+  // 2. Yerleşik rozet. Renk HER ZAMAN tanımdan: girdi renk taşısa bile yerleşik
+  //    rozetin kimliği rengiyle birlikte sabit, yoksa aynı rozet iki yerde iki
+  //    farklı renkte görünürdü.
   if (builtinForInput) {
     return {
       id: builtinForInput.id,
       label: badgeInput.label || builtinForInput.label,
       description: badgeInput.description || builtinForInput.description,
       weight: builtinForInput.weight,
-      color: badgeInput.color || '',
+      color: builtinForInput.color,
       icon: builtinForInput.icon
     };
   }
@@ -201,42 +266,45 @@ export const getBadgeDetails = (
     label: badgeInput.label || 'Özel Rozet',
     description: badgeInput.description || defaultDesc,
     weight: 3,
-    color: badgeInput.color || '',
+    color: badgeInput.color || FALLBACK_BADGE_COLOR,
     icon: normalizeIcon(badgeInput.icon) || 'award'
   };
 };
 
 /**
- * Ağırlığa göre görsel vurgu.
+ * Rozetin satır içi rengi.
  *
- * NEDEN RENK DEĞİL: rozetler yedi ayrı sabit renkle (kırmızı, mor, camgöbeği, turuncu,
- * kehribar, zümrüt, gri) çiziliyordu. İki sorun vardı. Birincisi, siyah-beyaz bir temada
- * yedi renkli hap sayfadaki tek renk kümesiydi. İkincisi ve daha önemlisi: renk SIRA
- * BİLDİRMİYOR. Kırmızının mordan üstün olduğunu kimse bakarak anlayamaz, oysa rozetlerin
- * gerçek bir ağırlık sıralaması var (10 → 1).
+ * RENK + AĞIRLIK BİRLİKTE. Renk rozeti TANITIYOR (hangi rozet olduğu bir bakışta belli),
+ * ağırlık ise onu SIRALIYOR (dolgu ne kadar güçlü). İkisi ayrı iş yapıyor:
+ *   - ağırlık ≥ 9 : rengin kendisi zemin, metin koyu — ekrandaki en güçlü vurgu;
+ *   - ağırlık ≥ 6 : renkli çerçeve, hafif renkli zemin, renkli metin;
+ *   - altı        : daha sönük zemin ve çerçeve, metin yine kendi renginde.
  *
- * Vurgu artık o sıralamayı TAŞIYOR: en üst seviye dolu, ortası çerçeveli-parlak, altı
- * soluk. Tek bakışta hangisinin daha üstün olduğu okunuyor.
+ * Değerler Tailwind sınıfı değil, `style` olarak basılıyor: palet nötre eşlendiği için
+ * `text-amber-400` gibi bir sınıf griye dönerdi. Rozet renginin temadan etkilenmemesi
+ * gereken tam da bu.
  */
-function emphasisOf(weight: number): { pill: string; icon: string } {
-  if (weight >= 9) {
-    // En üst: dolu açık yüzey, koyu metin. Ekrandaki en güçlü kontrast.
+function badgeStyle(badge: NormalizedBadge): React.CSSProperties {
+  const color = badge.color || FALLBACK_BADGE_COLOR;
+  if (badge.weight >= 9) {
     return {
-      pill: 'bg-foreground text-background border-transparent',
-      icon: 'text-background'
+      backgroundColor: color,
+      borderColor: color,
+      color: '#0a0a0a',
+      boxShadow: `0 0 0 1px ${tint(color, 0.35)}, 0 4px 14px -6px ${tint(color, 0.9)}`
     };
   }
-  if (weight >= 6) {
-    // Orta: çerçeveli, parlak metin.
+  if (badge.weight >= 6) {
     return {
-      pill: 'bg-white/[0.08] text-foreground border-white/25',
-      icon: 'text-foreground'
+      backgroundColor: tint(color, 0.16),
+      borderColor: tint(color, 0.45),
+      color
     };
   }
-  // Alt: soluk.
   return {
-    pill: 'bg-white/[0.04] text-zinc-300 border-white/[0.12]',
-    icon: 'text-zinc-300'
+    backgroundColor: tint(color, 0.1),
+    borderColor: tint(color, 0.28),
+    color
   };
 }
 
@@ -272,8 +340,16 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
   const normalizedUserBadges = userBadges.map((b) => getBadgeDetails(b, badgeDefinitions));
   const hasId = (id: string) => normalizedUserBadges.some((b) => b.id === id);
 
-  if (isVerified && !hasId('verified_dev')) {
-    normalizedList.push(getBadgeDetails({ id: 'verified_dev' }, badgeDefinitions));
+  /*
+   * `verified` bayrağı artık DOĞRULANMIŞ KULLANICI rozetini veriyor.
+   *
+   * Eskiden bu bayrak doğrudan "Doğrulanmış Geliştirici"ye (ağırlık 8) çevriliyordu,
+   * yani profilinde onay işareti olan herkes geliştirici onayı almış gibi görünüyordu.
+   * Geliştirici onayı artık yalnızca rozeti AÇIKÇA verilmiş olana ait; bayrak ise
+   * hesabın gerçekliğini anlatan daha hafif rozete bağlı.
+   */
+  if (isVerified && !hasId('verified_dev') && !hasId('verified_user')) {
+    normalizedList.push(getBadgeDetails({ id: 'verified_user' }, badgeDefinitions));
   }
 
   if (user?.betaStatus === 'approved' && !hasId('beta_home')) {
@@ -335,12 +411,19 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
   // En ağırdan hafife.
   uniqueList.sort((a, b) => b.weight - a.weight);
 
-  // Dar yerlerde en fazla üç rozet: Beta, Doğrulanmış ve bir üst rozet birlikte sığsın.
-  const displayBadges = singleHighestWeightOnly ? uniqueList.slice(0, 3) : uniqueList;
+  /*
+   * GÖNDERİDE TEK ROZET.
+   *
+   * Bu bayrağın adı "singleHighestWeightOnly" ama kod üç rozet gösteriyordu. Akışta her
+   * gönderinin başlığında üç renkli hap yan yana duruyor, kullanıcı adını sıkıştırıyor ve
+   * dar ekranda satırı taşırıyordu. Liste zaten ağırlığa göre sıralı; en üstteki, kişinin
+   * en yüksek rütbesi. Gösterilen o.
+   */
+  const displayBadges = singleHighestWeightOnly ? uniqueList.slice(0, 1) : uniqueList;
 
   if (displayBadges.length === 0) return null;
 
-  const renderIcon = (badge: NormalizedBadge, sizeClass = 'w-3.5 h-3.5', toneClass = '') => {
+  const renderIcon = (badge: NormalizedBadge, sizeClass = 'w-3 h-3', toneClass = '') => {
     const cls = `${sizeClass} flex-shrink-0 ${toneClass}`;
     if (badge.icon === 'home') return <Home className={cls} />;
     if (badge.icon === 'code') return <Code className={cls} />;
@@ -355,33 +438,41 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
   return (
     <>
       <div className={className}>
-        {displayBadges.map((badge, idx) => {
-          const tone = emphasisOf(badge.weight);
-          return (
-            <button
-              type="button"
-              key={`${badge.id}_${idx}`}
-              title={badge.label}
-              // Metin etiketi kapalıyken rozet yalnızca bir simge; erişilebilir bir adı
-              // olmazsa ekran okuyucuda "düğme" diye geçer.
-              aria-label={badge.label}
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                setSelectedBadgeForDetail(badge);
-              }}
-              /*
-               * Rozet tıklanabilir: detay penceresini açıyor. Fare ile 24px'lik hap boyutu
-               * doğru duruyor ama parmakla vurulamayacak kadar küçük, bu yüzden dokunmatik
-               * cihazlarda taban 36px'e çıkıyor. Tasarım masaüstünde aynı kalıyor.
-               */
-              className={`inline-flex items-center justify-center gap-1 px-2 min-h-6 pointer-coarse:min-h-9 pointer-coarse:px-3 rounded-full border text-[12px] font-semibold tracking-wide transition-all cursor-pointer hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tone.pill}`}
-            >
-              {renderIcon(badge, 'w-3.5 h-3.5', tone.icon)}
-              {showTextLabels && <span>{badge.label}</span>}
-            </button>
-          );
-        })}
+        {displayBadges.map((badge, idx) => (
+          <button
+            type="button"
+            key={`${badge.id}_${idx}`}
+            title={badge.label}
+            // Metin etiketi kapalıyken rozet yalnızca bir simge; erişilebilir bir adı
+            // olmazsa ekran okuyucuda "düğme" diye geçer.
+            aria-label={badge.label}
+            style={badgeStyle(badge)}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              setSelectedBadgeForDetail(badge);
+            }}
+            /*
+             * DAİRE KÜÇÜLDÜ.
+             *
+             * Simge-rozet 24px'lik bir hap, dokunmatik cihazlarda da 36px'e büyüyordu;
+             * kullanıcı adının yanında devasa duruyor ve satırı aşağı itiyordu. Görünen
+             * daire artık 18px ve her yerde aynı.
+             *
+             * Dokunma hedefi KÜÇÜLMÜYOR: `after` ile çizilen görünmez halka hedefi 34px'e
+             * çıkarıyor. Yani parmakla aynı kolaylıkta vuruluyor ama ekranda yer kaplayan
+             * şey yalnızca rozetin kendisi.
+             */
+            className={
+              showTextLabels
+                ? 'inline-flex items-center justify-center gap-1.5 h-6 px-2.5 rounded-full border text-[12px] font-semibold tracking-wide transition-transform cursor-pointer hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                : 'relative inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border transition-transform cursor-pointer hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2 after:content-[\'\']'
+            }
+          >
+            {renderIcon(badge, showTextLabels ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5')}
+            {showTextLabels && <span>{badge.label}</span>}
+          </button>
+        ))}
       </div>
 
       {/* Rozet detay penceresi */}
@@ -402,7 +493,10 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
               aydınlanmaya dönüştü. Pencerenin kendisi `c4e-sheet`, yani zaten temanın
               yüzeyi — sabit renk kalmadı.
             */}
-            <div className="pointer-events-none absolute -top-12 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-white/10 opacity-60 blur-2xl" />
+            <div
+              className="pointer-events-none absolute -top-12 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full opacity-70 blur-2xl"
+              style={{ backgroundColor: tint(selectedBadgeForDetail.color || FALLBACK_BADGE_COLOR, 0.3) }}
+            />
 
             <button
               type="button"
@@ -415,15 +509,10 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
 
             <div className="pt-2 flex justify-center relative">
               <div
-                className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 shadow-2xl ring-4 ring-white/10 transition-transform hover:scale-105 ${
-                  emphasisOf(selectedBadgeForDetail.weight).pill
-                }`}
+                className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 shadow-2xl ring-4 ring-white/10 transition-transform hover:scale-105"
+                style={badgeStyle(selectedBadgeForDetail)}
               >
-                {renderIcon(
-                  selectedBadgeForDetail,
-                  'w-10 h-10',
-                  emphasisOf(selectedBadgeForDetail.weight).icon
-                )}
+                {renderIcon(selectedBadgeForDetail, 'w-10 h-10')}
               </div>
             </div>
 

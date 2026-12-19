@@ -607,6 +607,18 @@ export default function App() {
   };
 
   const triggerNotification = (notif: NotificationItem) => {
+    /*
+     * KENDİ EYLEMİNE BİLDİRİM GİTMEZ — yerel yol da dahil.
+     *
+     * `sendNotificationService` sunucu tarafında bu kuralı uyguluyor, ama bu fonksiyon
+     * ondan bağımsız: doğrudan çağrılan yerel bir bildirim (gönderi silme onayı, kendi
+     * ilanına başvuru) sunucuya hiç uğramadan ekrana düşebiliyordu. Kontrol burada da
+     * olmalı, yoksa kural yalnızca yolların birinde geçerli olur.
+     */
+    const me = (user?.username || '').toLowerCase().trim();
+    const actorName = (notif.actor?.username || '').toLowerCase().trim();
+    if (me && actorName && me === actorName) return;
+
     setNotifications((prev) => {
       const exists = prev.some((n) => n.id === notif.id);
       if (exists) return prev;

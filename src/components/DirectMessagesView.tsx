@@ -56,6 +56,7 @@ import {
   markMessagesAsReadService,
   editMessageService,
   deleteMessageService,
+  clearConversationService,
   loadStoredGroups,
   saveStoredGroups,
   subscribeToGroupsService,
@@ -171,6 +172,14 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
 
   // Group Deletion & Leaving State
   const [groupToDelete, setGroupToDelete] = useState<ChatGroup | null>(null);
+  /*
+   * Silinmek üzere seçilen İKİLİ sohbet. Grup silmenin zaten bir onayı vardı; ikili
+   * sohbetin silinmesi hiç yoktu — kullanıcı tek tek mesaj silmek zorunda kalıyordu.
+   */
+  const [conversationToDelete, setConversationToDelete] = useState<UnifiedConversation | null>(null);
+  const [isDeletingConversation, setIsDeletingConversation] = useState(false);
+  /* Mesaj silme sunucuda reddedilirse sebebi burada; eskiden tamamen sessizdi. */
+  const [messageActionError, setMessageActionError] = useState<string | null>(null);
   const [groupToLeave, setGroupToLeave] = useState<ChatGroup | null>(null);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const [isLeavingGroup, setIsLeavingGroup] = useState(false);
@@ -502,9 +511,55 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
 
   const handleDeleteMessage = async (msg: ChatMessage) => {
     if (!selectedConversationId) return;
-    await deleteMessageService(selectedConversationId, msg.id);
-    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
     setMessageContextMenu({ visible: false, x: 0, y: 0, message: null });
+    setMessageActionError(null);
+
+    /*
+     * Sonuç OKUNUYOR. `deleteMessageService` eskiden `void` dönüyor ve veritabanı
+     * hatasını yutuyordu; mesaj ekrandan kayboluyor, sayfa yenilenince geri geliyordu.
+     */
+    const result = await deleteMessageService(selectedConversationId, msg.id);
+    if (!result.success) {
+      setMessageActionError(
+        language === 'tr'
+          ? `Mesaj silinemedi${result.error ? `: ${result.error}` : '.'}`
+          : `Could not delete the message${result.error ? `: ${result.error}` : '.'}`
+      );
+      return;
+    }
+    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+  };
+
+  /** İkili sohbeti kendi tarafından siler; kendi mesajları veritabanından da gider. */
+  const handleConfirmDeleteConversation = async () => {
+    if (!conversationToDelete || !user) return;
+    const targetId = conversationToDelete.id;
+    setIsDeletingConversation(true);
+    setMessageActionError(null);
+
+    const result = await clearConversationService(targetId, user.username);
+
+    setIsDeletingConversation(false);
+    setConversationToDelete(null);
+
+    if (selectedConversationId === targetId) {
+      setSelectedConversationId(null);
+      setSelectedTargetUser(null);
+      setMessages([]);
+    }
+    setActiveDirectMap((prev) => {
+      const next = { ...prev };
+      delete next[targetId];
+      return next;
+    });
+
+    if (!result.success) {
+      setMessageActionError(
+        language === 'tr'
+          ? `Sohbet sizin tarafınızda silindi, ama kendi mesajlarınız sunucudan kaldırılamadı${result.error ? `: ${result.error}` : '.'}`
+          : `The chat was cleared on your side, but your own messages could not be removed from the server${result.error ? `: ${result.error}` : '.'}`
+      );
+    }
   };
 
   const handleReplyMessage = (msg: ChatMessage) => {
@@ -1136,7 +1191,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             handleOpenGroupChat(conv.group);
                           }
                         }}
-                        className={`p-3.5 cursor-pointer transition-colors flex items-center gap-3 ${
+                        className={`group/row relative p-3.5 cursor-pointer transition-colors flex items-center gap-3 ${
                           isSelected ? 'bg-white/[0.07]' : 'hover:bg-white/[0.06]'
                         }`}
                       >
@@ -1184,10 +1239,34 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                               {conv.lastMessageText}
                             </p>
                             {conv.type === 'direct' && isTargetOnline && (
-                              <span className="text-[11px] font-medium text-emerald-400">Çevrim içi</span>
+                              <span className="text-[11px] font-medium text-c4e-online">Çevrim içi</span>
                             )}
                           </div>
                         </div>
+
+                        {/*
+                          SOHBETİ SİL.
+
+                          İkili sohbetin silinmesi hiç yoktu: kullanıcı sohbetten
+                          kurtulmak için mesajları tek tek silmek zorundaydı. Düğme
+                          dokunmatik cihazlarda her zaman görünür, farede satırın
+                          üzerine gelince belirir; her iki durumda da 36px'lik gerçek
+                          bir hedef.
+                        */}
+                        {conv.type === 'direct' && (
+                          <button
+                            type="button"
+                            title={language === 'tr' ? 'Sohbeti sil' : 'Delete chat'}
+                            aria-label={language === 'tr' ? 'Sohbeti sil' : 'Delete chat'}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConversationToDelete(conv);
+                            }}
+                            className="shrink-0 flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-zinc-500 opacity-0 transition-all hover:border-c4e-danger/40 hover:bg-c4e-danger/10 hover:text-c4e-danger group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:opacity-100 cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -1310,6 +1389,37 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                         <Info className="w-4 h-4" />
                       </button>
                     </>
+                  )}
+
+                  {/*
+                    Açık ikili sohbette de silme var. Telefonda sohbet tam ekran
+                    açılıyor ve listedeki düğme görünmüyor; tek giriş orada kalsaydı
+                    mobilde ulaşılamazdı.
+                  */}
+                  {!selectedGroup && selectedTargetUser && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const match = unifiedConversations.find((c) => c.id === selectedConversationId);
+                        setConversationToDelete(
+                          match || {
+                            id: selectedConversationId,
+                            type: 'direct',
+                            title: selectedTargetUser.display_name || selectedTargetUser.username,
+                            avatar: selectedTargetUser.avatar_url || '',
+                            lastMessageText: '',
+                            lastMessageTimestamp: new Date().toISOString(),
+                            isOnline: false,
+                            targetUser: selectedTargetUser
+                          }
+                        );
+                      }}
+                      title={language === 'tr' ? 'Sohbeti Sil' : 'Delete Chat'}
+                      aria-label={language === 'tr' ? 'Sohbeti Sil' : 'Delete Chat'}
+                      className="p-2 rounded-xl bg-white/[0.04] hover:bg-c4e-danger/12 border border-white/[0.07] hover:border-c4e-danger/35 text-zinc-400 hover:text-c4e-danger transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -2228,6 +2338,83 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* MESAJ / SOHBET İŞLEMİ HATASI — eskiden bu geri bildirim hiç yoktu. */}
+      {messageActionError && (
+        <div
+          role="alert"
+          className="fixed bottom-5 left-1/2 z-[60] w-[min(92vw,30rem)] -translate-x-1/2 rounded-2xl border border-c4e-danger/35 bg-c4e-danger/12 px-4 py-3 text-xs font-medium text-c4e-danger shadow-2xl backdrop-blur-xl"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="flex-1 leading-relaxed">{messageActionError}</span>
+            <button
+              type="button"
+              onClick={() => setMessageActionError(null)}
+              aria-label={language === 'tr' ? 'Kapat' : 'Dismiss'}
+              className="shrink-0 rounded-lg p-0.5 text-c4e-danger/70 hover:text-c4e-danger cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SOHBETİ SİL ONAYI */}
+      {conversationToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="c4e-sheet border-c4e-danger/30 p-6 w-full max-w-md space-y-4 text-left">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-c4e-danger/10 border border-c4e-danger/25 flex items-center justify-center text-c4e-danger shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  {language === 'tr' ? 'Sohbeti Sil' : 'Delete Chat'}
+                </h3>
+                <p className="text-xs text-zinc-400 font-mono">{conversationToDelete.title}</p>
+              </div>
+            </div>
+
+            {/*
+              Ne olacağı AÇIKÇA yazıyor. İkili bir sohbette karşı tarafın kopyasını
+              silmek mümkün değil (ve olmamalı); kullanıcıya "kalıcı olarak silindi"
+              demek yanlış olurdu.
+            */}
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              {language === 'tr'
+                ? `Bu sohbet sizin listenizden kaldırılacak ve SİZİN yazdığınız mesajlar kalıcı olarak silinecek. Karşı tarafın kopyası silinmez. Yeni bir mesaj gelirse sohbet geri döner.`
+                : `This chat will be removed from your list and the messages YOU sent will be permanently deleted. The other person's copy is not removed. A new message brings the chat back.`}
+            </p>
+
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeletingConversation}
+                onClick={() => setConversationToDelete(null)}
+                className="c4e-ghost flex-1 py-2.5 text-zinc-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {language === 'tr' ? 'Vazgeç' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingConversation}
+                onClick={handleConfirmDeleteConversation}
+                className="flex-1 py-2.5 rounded-xl bg-c4e-danger hover:brightness-110 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingConversation ? (
+                  <span>{language === 'tr' ? 'Siliniyor...' : 'Deleting...'}</span>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    <span>{language === 'tr' ? 'Sohbeti Sil' : 'Delete Chat'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -69,7 +69,7 @@ export function createSlug(text: string): string {
     .replace(/^_|_$/g, '') || `cat_${Date.now()}`;
 }
 
-export function addCustomCategory(name: string, icon = '🏷️', username?: string): DynamicCategory {
+export function addCustomCategory(name: string, icon = '', username?: string): DynamicCategory {
   const trimmed = name.trim();
   if (!trimmed) {
     return { id: 'genel', name: 'Genel & Sohbet' };
@@ -89,7 +89,7 @@ export function addCustomCategory(name: string, icon = '🏷️', username?: str
   const newCat: DynamicCategory = {
     id: slug,
     name: trimmed,
-    icon: icon || '🏷️',
+    icon: icon || '',
     created_by: username
   };
 

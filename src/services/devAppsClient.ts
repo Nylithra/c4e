@@ -52,9 +52,39 @@ export async function fetchScopes(): Promise<ScopeInfo[]> {
   return ok && data?.scopes ? data.scopes : [];
 }
 
-export async function fetchApps(): Promise<{ apps: DevApp[]; limit: number } | null> {
-  const { ok, data } = await apiFetchJson<{ apps: DevApp[]; limit: number }>('/api/dev/apps');
-  return ok && data ? { apps: data.apps || [], limit: data.limit || 10 } : null;
+/**
+ * Geliştiricinin uygulamaları.
+ *
+ * SESSİZ BAŞARISIZLIK KALDIRILDI. Bu fonksiyon eskiden her hata için `null` dönüyordu
+ * ve çağıran taraf o `null`'ı hiç okumuyordu; ekran "henüz uygulaman yok" diyerek
+ * BOŞ açılıyordu. Oysa sebep çoğu zaman bambaşkaydı:
+ *   - 503: sunucuda `SUPABASE_SERVICE_ROLE_KEY` tanımlı değil, Geliştirici API'si kapalı;
+ *   - 401: oturum süresi dolmuş;
+ *   - 0  : ağ yok.
+ * Üçünde de geliştirici "uygulamalarım silinmiş" sanıyordu. Sebep artık yukarı taşınıyor.
+ */
+export async function fetchApps(): Promise<{
+  ok: boolean;
+  apps: DevApp[];
+  limit: number;
+  status: number;
+  error?: string;
+}> {
+  const { ok, status, data } = await apiFetchJson<{ apps: DevApp[]; limit: number; message?: string }>(
+    '/api/dev/apps'
+  );
+  if (ok && data) {
+    return { ok: true, apps: data.apps || [], limit: data.limit || 10, status };
+  }
+  const fallback =
+    status === 401 || status === 403
+      ? 'Oturumun doğrulanamadı. Çıkış yapıp yeniden giriş yapmayı dene.'
+      : status === 503
+      ? 'Geliştirici API\'si bu kurulumda yapılandırılmamış (sunucuda SUPABASE_SERVICE_ROLE_KEY eksik).'
+      : status === 0
+      ? 'Sunucuya ulaşılamadı. Bağlantını kontrol et.'
+      : 'Uygulama listesi alınamadı.';
+  return { ok: false, apps: [], limit: 10, status, error: data?.message || fallback };
 }
 
 export interface AppDraft {
@@ -166,9 +196,35 @@ export async function approveAuthorization(params: {
 // BAĞLI UYGULAMALAR
 // -------------------------------------------------------------
 
-export async function fetchAuthorizations(): Promise<Authorization[]> {
-  const { ok, data } = await apiFetchJson<{ authorizations: Authorization[] }>('/api/oauth/authorizations');
-  return ok && data?.authorizations ? data.authorizations : [];
+/**
+ * Üyenin erişim verdiği uygulamalar.
+ *
+ * `fetchApps` ile aynı sessiz başarısızlık buradaydı: her hata boş diziye çevriliyor ve
+ * ekran "bağlı uygulama yok" diyordu. Bu, "erişimini kestim" ile "listeyi okuyamadım"
+ * arasındaki farkı siliyor — üye izin verdiği uygulamaların kaldırıldığını sanabilir.
+ */
+export async function fetchAuthorizations(): Promise<{
+  ok: boolean;
+  authorizations: Authorization[];
+  status: number;
+  error?: string;
+}> {
+  const { ok, status, data } = await apiFetchJson<{
+    authorizations: Authorization[];
+    message?: string;
+  }>('/api/oauth/authorizations');
+  if (ok && data) {
+    return { ok: true, authorizations: data.authorizations || [], status };
+  }
+  const fallback =
+    status === 401 || status === 403
+      ? 'Oturumun doğrulanamadı. Çıkış yapıp yeniden giriş yapmayı dene.'
+      : status === 503
+      ? 'Geliştirici API\'si bu kurulumda yapılandırılmamış (sunucuda SUPABASE_SERVICE_ROLE_KEY eksik).'
+      : status === 0
+      ? 'Sunucuya ulaşılamadı. Bağlantını kontrol et.'
+      : 'Bağlı uygulama listesi alınamadı.';
+  return { ok: false, authorizations: [], status, error: data?.message || fallback };
 }
 
 export async function revokeAuthorization(clientId: string): Promise<boolean> {

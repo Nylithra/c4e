@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Users, Plus, Check, UserPlus, AlertTriangle, Settings, Shield, Crown, Code2, Terminal, Share2, Link2, Lock, Globe } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Users, Plus, Check, UserPlus, AlertTriangle, Settings, Shield, Crown, Code2, Terminal, Share2, Link2, Lock, Globe, Upload, Trash2 } from 'lucide-react';
 import { Community, UserProfile } from '../types';
 import { verifyAdminAccess } from '../utils/securityHelper';
 import { CommunitySettingsModal } from './CommunitySettingsModal';
 import { CommunityApiModal } from './CommunityApiModal';
 import { UserAvatar } from './ui/avatar';
+import { shrinkImage } from '../utils/imageResize';
 
 interface CommunitiesViewProps {
   communities: Community[];
@@ -41,6 +42,10 @@ export const CommunitiesView: React.FC<CommunitiesViewProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingJoinIds, setPendingJoinIds] = useState<Set<string>>(new Set());
   const [isPrivate, setIsPrivate] = useState(false);
+  /* Kapak görseli ARTIK YÜKLENEBİLİYOR: `bannerUrl` durumu vardı ama hiçbir arayüz
+     onu dolduramıyordu, topluluk hep stok bir Unsplash fotoğrafıyla doğuyordu. */
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [bannerBusy, setBannerBusy] = useState(false);
 
   const handleCopyLink = (e: React.MouseEvent, comm: Community) => {
     e.stopPropagation();
@@ -108,12 +113,20 @@ export const CommunitiesView: React.FC<CommunitiesViewProps> = ({
       return;
     }
 
+    /*
+     * STOK FOTOĞRAF VARSAYILANLARI KALKTI.
+     *
+     * Kapak ve avatar boş bırakıldığında iki Unsplash adresi yazılıyordu; sonuç olarak
+     * yeni açılan her topluluk aynı iki görselle doğuyor ve platform "hazır şablondan
+     * çıkmış" gibi görünüyordu. Boş bırakılan kapak artık temanın kendi yüzeyine
+     * (`c4e-banner-fallback`) düşüyor, avatar ise topluluğun baş harfine.
+     */
     onCreateCommunity({
       name: name.trim(),
       handle: formattedHandle,
       description: description.trim(),
-      avatar_url: avatarUrl.trim() || 'https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=100&auto=format&fit=crop&q=80',
-      banner_url: bannerUrl.trim() || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1200&auto=format&fit=crop&q=80',
+      avatar_url: avatarUrl.trim(),
+      banner_url: bannerUrl.trim(),
       is_private: isPrivate
     });
 
@@ -389,6 +402,78 @@ export const CommunitiesView: React.FC<CommunitiesViewProps> = ({
                   placeholder="https://..."
                   className="c4e-input w-full px-3.5 py-2.5 text-white font-mono"
                 />
+              </div>
+
+              <div>
+                <label className="text-zinc-400 block mb-1 font-medium">
+                  {language === 'tr' ? 'Kapak Görseli (Banner)' : 'Banner Image'}
+                </label>
+                <div className="space-y-2">
+                  <div className="h-20 w-full overflow-hidden rounded-xl border border-white/[0.09] bg-white/[0.03]">
+                    {bannerUrl ? (
+                      <img src={bannerUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[12px] font-mono text-zinc-600">
+                        {language === 'tr' ? 'İsteğe bağlı' : 'Optional'}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="file"
+                      ref={bannerInputRef}
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        setBannerBusy(true);
+                        try {
+                          /* `shrinkImage` uzun kenarı 1600px'e indirip hedef boyutun
+                             altına inene kadar kaliteyi düşürüyor; ham telefon
+                             fotoğrafı olduğu gibi gönderilmiyor. */
+                          setBannerUrl(await shrinkImage(file));
+                        } catch {
+                          setErrorMessage(
+                            language === 'tr'
+                              ? 'Görsel okunamadı. Başka bir dosya deneyin.'
+                              : 'The image could not be read. Try another file.'
+                          );
+                        } finally {
+                          setBannerBusy(false);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={bannerBusy}
+                      onClick={() => bannerInputRef.current?.click()}
+                      className="c4e-ghost px-3 py-1.5 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>
+                        {bannerBusy
+                          ? language === 'tr'
+                            ? 'Yükleniyor...'
+                            : 'Uploading...'
+                          : language === 'tr'
+                          ? 'Kapak Yükle'
+                          : 'Upload Banner'}
+                      </span>
+                    </button>
+                    {bannerUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setBannerUrl('')}
+                        title={language === 'tr' ? 'Kapağı kaldır' : 'Remove banner'}
+                        className="p-1.5 rounded-xl bg-white/[0.04] text-c4e-danger hover:bg-c4e-danger/10 border border-white/[0.07] transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div>
