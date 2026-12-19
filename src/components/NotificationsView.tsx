@@ -308,7 +308,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             className="h-10 w-10 text-[13px] ring-1 ring-white/[0.08]"
                           />
                           <span
-                            className={`absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border ${style.badge} ring-2 ring-[#0a0a14]`}
+                            className={`absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border ${style.badge} ring-2 ring-[#0a0a0a]`}
                           >
                             <TypeIcon className="h-2.5 w-2.5" />
                           </span>

@@ -22,6 +22,115 @@ interface UserBadgesProps {
   className?: string;
 }
 
+/**
+ * YERLEŞİK ROZET TANIMLARI — TEK KAYNAK.
+ *
+ * Eskiden her rozet `if` zinciri içinde elle yazılıydı ve zincir `label.includes('spark')`,
+ * `label.includes('beta')`, `badgeInput.icon === 'home'` gibi YAKALAYICI koşullar
+ * içeriyordu. Bunlar rozetleri birbirine karıştırıyordu:
+ *   - ev simgeli HER özel rozet "Kapalı Beta Katılımcısı" oluyor, kendi adını ve
+ *     açıklamasını kaybediyordu;
+ *   - adında "spark" geçen her rozet ("Sparkle Ustası" gibi) "Spark Destekçi"ye,
+ *     250MB yükleme ayrıcalığı anlatan açıklamasıyla birlikte dönüşüyordu;
+ *   - adında "beta" geçen her rozet aynı şekilde yutuluyordu.
+ *
+ * Artık eşleştirme TAM: kimlik ya da etiket birebir tutacak. Takma adlar da açıkça
+ * sayılıyor, tahmin yok.
+ */
+interface BuiltinBadge {
+  id: string;
+  label: string;
+  description: string;
+  weight: number;
+  icon: NormalizedBadge['icon'];
+  /** Birebir eşleşmesi kabul edilen ek kimlikler. */
+  aliasIds: string[];
+  /** Birebir eşleşmesi kabul edilen ek etiketler (küçük harf). */
+  aliasLabels: string[];
+}
+
+const BUILTIN_BADGES: BuiltinBadge[] = [
+  {
+    id: 'c4e_dev',
+    label: 'Code4Ever Developer',
+    description:
+      'Code4Ever platformunun geliştirilmesine ve kodlanmasına katkıda bulunan yazılımcı geliştirici rozeti.',
+    weight: 10,
+    icon: 'code',
+    aliasIds: [],
+    aliasLabels: ['code4ever developer', 'c4e developer']
+  },
+  {
+    id: 'c4e_admin',
+    label: 'Code4Ever Yetkilisi',
+    description:
+      'Code4Ever yönetim ve topluluk moderasyon ekibine verilen resmi yetkili unvan rozeti.',
+    weight: 9,
+    icon: 'check',
+    aliasIds: [],
+    aliasLabels: ['code4ever yetkilisi', 'c4e yetkilisi', 'code4ever yetkili']
+  },
+  {
+    id: 'git_plus',
+    label: 'Git+',
+    description:
+      'Code4Ever Projesine üyelik veya abonelik yolu ile destek veren kullanıcılara verilen destekçi rozetidir.',
+    weight: 8,
+    icon: 'git',
+    aliasIds: ['gitplus'],
+    aliasLabels: ['git+', 'git plus']
+  },
+  {
+    id: 'verified_dev',
+    label: 'Doğrulanmış Geliştirici',
+    description:
+      'Kimliği ve geliştirici profili resmi olarak doğrulanmış üyelere verilen onay rozeti.',
+    weight: 8,
+    icon: 'check',
+    aliasIds: ['verified', 'verified_system'],
+    aliasLabels: ['doğrulanmış geliştirici', 'doğrulanmış üye']
+  },
+  {
+    id: 'spark',
+    label: 'Spark Destekçi',
+    description:
+      'Code4Ever açık kaynak projesine maddi destekte bulunan özel Spark destekçi rozetidir. 250MB tek seferde dosya yükleme ayrıcalığı tanır.',
+    weight: 7,
+    icon: 'sparkles',
+    aliasIds: ['c4e_spark'],
+    aliasLabels: ['spark', 'spark destekçi', 'destekçi']
+  },
+  {
+    id: 'beta_home',
+    label: 'Kapalı Beta Katılımcısı',
+    description:
+      'Code4Ever platformunun erken aşama kapalı beta test sürecine katılıp platforma destek veren üyelere verilen yeşil ev rozetidir.',
+    weight: 6,
+    icon: 'home',
+    aliasIds: ['beta', 'beta_user', 'closed_beta'],
+    aliasLabels: ['kapalı beta katılımcısı', 'yeşil ev', 'beta katılımcısı', 'beta']
+  },
+  {
+    id: 'normal_user',
+    label: 'Normal Kullanıcı',
+    description: 'Code4Ever topluluğunun kayıtlı aktif üye rozeti.',
+    weight: 1,
+    icon: 'star',
+    aliasIds: [],
+    aliasLabels: ['normal kullanıcı']
+  }
+];
+
+const ICON_NAMES: NormalizedBadge['icon'][] = [
+  'code', 'shield', 'check', 'star', 'home', 'sparkles', 'award', 'git'
+];
+
+function normalizeIcon(value: unknown): NormalizedBadge['icon'] | null {
+  return typeof value === 'string' && (ICON_NAMES as string[]).includes(value)
+    ? (value as NormalizedBadge['icon'])
+    : null;
+}
+
 export const getBadgeDetails = (
   badgeInput: { id?: string; label?: string; icon?: string; color?: string; description?: string },
   customDefinitions?: BadgeDefinition[]
@@ -30,16 +139,25 @@ export const getBadgeDetails = (
   const id = (badgeInput.id || '').toLowerCase().trim();
   const defs = customDefinitions && customDefinitions.length > 0 ? customDefinitions : loadStoredBadgeDefinitions();
 
-  // Check if defined in custom definitions
-  const matchedDef = defs.find(
-    (d) =>
-      (id && d.id.toLowerCase() === id) ||
-      (label && d.label.toLowerCase() === label) ||
-      (id === 'verified_system' && d.id === 'verified_dev') ||
-      (id === 'gitplus' && d.id === 'git_plus') ||
-      (id === 'c4e_spark' && d.id === 'spark') ||
-      ((id === 'beta' || id === 'beta_home' || id === 'beta_user' || id === 'closed_beta' || label.includes('beta')) && (d.id === 'beta_home' || d.id === 'beta'))
+  /*
+   * 1. Yönetici tarafından tanımlanmış rozetler. Eşleşme TAM; eskiden burada
+   *    `id === 'c4e_spark' && d.id === 'spark'` gibi tek tek yazılmış takma ad
+   *    kontrolleri vardı ve listenin dışındaki takma adlar hiç tutmuyordu. Takma
+   *    adlar artık BUILTIN_BADGES üzerinden çözülüyor, iki yerde ayrı ayrı değil.
+   */
+  const builtinForInput = BUILTIN_BADGES.find(
+    (b) =>
+      (id && (b.id === id || b.aliasIds.includes(id))) ||
+      (label && (b.label.toLowerCase() === label || b.aliasLabels.includes(label)))
   );
+
+  const matchedDef = defs.find((d) => {
+    const defId = d.id.toLowerCase();
+    if (id && defId === id) return true;
+    if (label && d.label.toLowerCase() === label) return true;
+    if (builtinForInput && (defId === builtinForInput.id || builtinForInput.aliasIds.includes(defId))) return true;
+    return false;
+  });
 
   if (matchedDef) {
     return {
@@ -48,128 +166,79 @@ export const getBadgeDetails = (
       description: matchedDef.description || badgeInput.description || `${matchedDef.label} rozetidir.`,
       weight: matchedDef.weight || 6,
       color: badgeInput.color && badgeInput.color !== '#3b82f6' ? badgeInput.color : matchedDef.color,
-      icon: matchedDef.icon as any
+      icon: normalizeIcon(matchedDef.icon) || 'award'
     };
   }
 
-  // 1. Code4Ever Developer (Weight: 10) - Strictly Red (#ef4444)
-  if (id === 'c4e_dev' || label === 'code4ever developer' || label === 'c4e developer') {
+  // 2. Yerleşik rozet.
+  if (builtinForInput) {
     return {
-      id: badgeInput.id || 'c4e_dev',
-      label: badgeInput.label || 'Code4Ever Developer',
-      description: badgeInput.description || 'Code4Ever platformunun geliştirilmesine ve kodlanmasına katkıda bulunan yazılımcı geliştirici rozeti.',
-      weight: 10,
-      color: (badgeInput.color && badgeInput.color !== '#3b82f6') ? badgeInput.color : '#ef4444',
-      icon: 'code'
+      id: builtinForInput.id,
+      label: badgeInput.label || builtinForInput.label,
+      description: badgeInput.description || builtinForInput.description,
+      weight: builtinForInput.weight,
+      color: badgeInput.color || '',
+      icon: builtinForInput.icon
     };
   }
 
-  // 2. Code4Ever Yetkilisi / Admin (Weight: 9)
-  if (id === 'c4e_admin' || label === 'code4ever yetkilisi' || label === 'c4e yetkilisi' || label === 'code4ever yetkili') {
-    return {
-      id: badgeInput.id || 'c4e_admin',
-      label: badgeInput.label || 'Code4Ever Yetkilisi',
-      description: badgeInput.description || 'Code4Ever yönetim ve topluluk moderasyon ekibine verilen resmi yetkili unvan rozeti.',
-      weight: 9,
-      color: badgeInput.color || '#a855f7',
-      icon: 'check'
-    };
-  }
-
-  // 3. Git+ (Weight: 8)
-  if (id === 'git_plus' || id === 'gitplus' || label === 'git+' || label === 'git plus') {
-    return {
-      id: badgeInput.id || 'git_plus',
-      label: badgeInput.label || 'Git+',
-      description: badgeInput.description || 'Code4Ever Projesine üyelik veya abonelik yolu ile destek veren kullanıcılara verilen destekçi rozetidir.',
-      weight: 8,
-      color: badgeInput.color || '#f97316',
-      icon: 'git'
-    };
-  }
-
-  // 4. Verified / Doğrulanmış Geliştirici (Weight: 8)
-  if (id === 'verified_dev' || id === 'verified' || id === 'verified_system' || label === 'doğrulanmış geliştirici' || label === 'doğrulanmış üye') {
-    return {
-      id: badgeInput.id || 'verified_dev',
-      label: badgeInput.label || 'Doğrulanmış Geliştirici',
-      description: badgeInput.description || 'Kimliği ve geliştirici profili resmi olarak doğrulanmış üyelere verilen onay rozeti.',
-      weight: 8,
-      color: badgeInput.color || '#06b6d4',
-      icon: 'check'
-    };
-  }
-
-  // 5. Spark Destekçi (Weight: 7)
-  if (id === 'spark' || id === 'c4e_spark' || label === 'spark' || label === 'spark destekçi' || label === 'destekçi' || label.includes('spark')) {
-    return {
-      id: badgeInput.id || 'spark',
-      label: badgeInput.label || 'Spark Destekçi',
-      description: badgeInput.description || 'Code4Ever açık kaynak projesine maddi destekte bulunan özel Spark destekçi rozetidir. 250MB tek seferde dosya yükleme ayrıcalığı tanır.',
-      weight: 7,
-      color: badgeInput.color || '#f59e0b',
-      icon: 'sparkles'
-    };
-  }
-
-  // 6. Kapalı Beta Katılımcısı / Yeşil Ev (Weight: 6)
-  if (
-    id === 'beta_home' ||
-    id === 'beta' ||
-    id === 'beta_user' ||
-    id === 'closed_beta' ||
-    label === 'kapalı beta katılımcısı' ||
-    label === 'yeşil ev' ||
-    label === 'beta katılımcısı' ||
-    label === 'beta' ||
-    label.includes('beta') ||
-    badgeInput.icon === 'home'
-  ) {
-    return {
-      id: badgeInput.id || 'beta_home',
-      label: badgeInput.label || 'Kapalı Beta Katılımcısı',
-      description: badgeInput.description || 'Code4Ever platformunun erken aşama kapalı beta test sürecine katılıp platforma destek veren üyelere verilen yeşil ev rozetidir.',
-      weight: 6,
-      color: badgeInput.color || '#10b981',
-      icon: 'home'
-    };
-  }
-
-  // 7. Normal Kullanıcı (Weight: 1)
-  if (id === 'normal_user' || label === 'normal kullanıcı') {
-    return {
-      id: badgeInput.id || 'normal_user',
-      label: badgeInput.label || 'Normal Kullanıcı',
-      description: badgeInput.description || 'Code4Ever topluluğunun kayıtlı aktif üye rozeti.',
-      weight: 1,
-      color: badgeInput.color || '#71717a',
-      icon: 'star'
-    };
-  }
-
-  // 8. Custom Badge / Subscription Badge Fallback
-  let iconType: 'code' | 'shield' | 'check' | 'star' | 'home' | 'sparkles' | 'award' | 'git' = 'award';
-  if (badgeInput.icon === 'code') iconType = 'code';
-  else if (badgeInput.icon === 'shield') iconType = 'shield';
-  else if (badgeInput.icon === 'check') iconType = 'check';
-  else if (badgeInput.icon === 'star') iconType = 'star';
-  else if (badgeInput.icon === 'home') iconType = 'home';
-  else if (badgeInput.icon === 'sparkles') iconType = 'sparkles';
-  else if (badgeInput.icon === 'git') iconType = 'git';
-
+  /*
+   * 3. Özel rozet.
+   *
+   * ARTIK KİMLİK RASTGELE DEĞİL. Eskiden burada
+   * `badge_${Math.random().toString(36)...}` üretiliyordu; aynı rozet her çizimde
+   * BAŞKA bir kimlik alıyordu, bu yüzden aşağıdaki tekilleştirme (`seenIds`) onu hiç
+   * yakalayamıyor ve aynı rozet listede birden çok kez görünebiliyordu. Kimlik artık
+   * etiketten türetiliyor: aynı etiket her zaman aynı kimlik.
+   */
+  const slug = label.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   const defaultDesc = badgeInput.label
     ? `Code4Ever ${badgeInput.label} ayrıcalıklı üye ve abonelik rozetidir.`
     : 'Kullanıcıya özel olarak tanımlanmış özel topluluk rozeti.';
 
   return {
-    id: badgeInput.id || `badge_${Math.random().toString(36).substring(2, 7)}`,
+    id: badgeInput.id || (slug ? `badge_${slug}` : 'badge_custom'),
     label: badgeInput.label || 'Özel Rozet',
     description: badgeInput.description || defaultDesc,
     weight: 3,
-    color: badgeInput.color || '#3b82f6',
-    icon: iconType
+    color: badgeInput.color || '',
+    icon: normalizeIcon(badgeInput.icon) || 'award'
   };
 };
+
+/**
+ * Ağırlığa göre görsel vurgu.
+ *
+ * NEDEN RENK DEĞİL: rozetler yedi ayrı sabit renkle (kırmızı, mor, camgöbeği, turuncu,
+ * kehribar, zümrüt, gri) çiziliyordu. İki sorun vardı. Birincisi, siyah-beyaz bir temada
+ * yedi renkli hap sayfadaki tek renk kümesiydi. İkincisi ve daha önemlisi: renk SIRA
+ * BİLDİRMİYOR. Kırmızının mordan üstün olduğunu kimse bakarak anlayamaz, oysa rozetlerin
+ * gerçek bir ağırlık sıralaması var (10 → 1).
+ *
+ * Vurgu artık o sıralamayı TAŞIYOR: en üst seviye dolu, ortası çerçeveli-parlak, altı
+ * soluk. Tek bakışta hangisinin daha üstün olduğu okunuyor.
+ */
+function emphasisOf(weight: number): { pill: string; icon: string } {
+  if (weight >= 9) {
+    // En üst: dolu açık yüzey, koyu metin. Ekrandaki en güçlü kontrast.
+    return {
+      pill: 'bg-foreground text-background border-transparent',
+      icon: 'text-background'
+    };
+  }
+  if (weight >= 6) {
+    // Orta: çerçeveli, parlak metin.
+    return {
+      pill: 'bg-white/[0.08] text-foreground border-white/25',
+      icon: 'text-foreground'
+    };
+  }
+  // Alt: soluk.
+  return {
+    pill: 'bg-white/[0.04] text-zinc-300 border-white/[0.12]',
+    icon: 'text-zinc-300'
+  };
+}
 
 export const UserBadges: React.FC<UserBadgesProps> = ({
   user,
@@ -194,107 +263,65 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
 
   const normalizedList: NormalizedBadge[] = [];
 
-  // Add verified checkmark badge if user.verified is true
-  if (isVerified) {
-    const hasVerifiedInBadges = userBadges.some(b => 
-      (b.label || '').toLowerCase().includes('doğrulanmış') ||
-      (b.id || '').toLowerCase().includes('verified')
-    );
-    if (!hasVerifiedInBadges) {
-      normalizedList.push(getBadgeDetails({
-        id: 'verified_dev',
-        label: 'Doğrulanmış Geliştirici',
-        color: '#06b6d4',
-        icon: 'check'
-      }, badgeDefinitions));
-    }
+  /*
+   * Aşağıdaki üç blok "zaten var mı?" diye bakarken artık KİMLİĞE bakıyor.
+   * Eskiden `label.includes('beta')` / `'doğrulanmış'` gibi metin aramalarıydı ve
+   * `getBadgeDetails` kimlikleri zaten tekilleştirdiği için bu aramalar hem gereksiz
+   * hem de yanlış eşleşmeye açıktı.
+   */
+  const normalizedUserBadges = userBadges.map((b) => getBadgeDetails(b, badgeDefinitions));
+  const hasId = (id: string) => normalizedUserBadges.some((b) => b.id === id);
+
+  if (isVerified && !hasId('verified_dev')) {
+    normalizedList.push(getBadgeDetails({ id: 'verified_dev' }, badgeDefinitions));
   }
 
-  // Add Beta badge if user.betaStatus is 'approved'
-  if (user?.betaStatus === 'approved') {
-    const hasBetaInBadges = userBadges.some(b =>
-      b.id === 'beta_home' ||
-      b.id === 'beta' ||
-      b.icon === 'home' ||
-      (b.label || '').toLowerCase().includes('beta')
-    );
-    if (!hasBetaInBadges) {
-      normalizedList.push(getBadgeDetails({
-        id: 'beta_home',
-        label: 'Kapalı Beta Katılımcısı',
-        color: '#10b981',
-        icon: 'home'
-      }, badgeDefinitions));
-    }
+  if (user?.betaStatus === 'approved' && !hasId('beta_home')) {
+    normalizedList.push(getBadgeDetails({ id: 'beta_home' }, badgeDefinitions));
   }
 
-  // Push user's explicit badges
-  userBadges.forEach(b => {
-    normalizedList.push(getBadgeDetails(b, badgeDefinitions));
-  });
+  normalizedList.push(...normalizedUserBadges);
 
-  // If user has Spark role, ensure Spark badge exists
-  if (user && (user.role?.toLowerCase() === 'spark' || user.role?.toLowerCase().includes('spark'))) {
-    const hasSpark = normalizedList.some(b => b.id === 'spark' || b.label.toLowerCase().includes('spark'));
-    if (!hasSpark) {
-      normalizedList.push(getBadgeDetails({
-        id: 'spark',
-        label: 'Spark Destekçi',
-        color: '#f59e0b',
-        icon: 'sparkles',
-        description: 'Code4Ever açık kaynak projesine maddi destekte bulunan özel Spark destekçi rozetidir. 250MB tek seferde dosya yükleme ayrıcalığı tanır.'
-      }, badgeDefinitions));
-    }
+  if (user && (user.role || '').toLowerCase().includes('spark') && !normalizedList.some((b) => b.id === 'spark')) {
+    normalizedList.push(getBadgeDetails({ id: 'spark' }, badgeDefinitions));
   }
 
-  // If user has an active subscription or support status, ensure badge exists in display list
+  /*
+   * Etkin abonelik rozeti.
+   *
+   * Plan adı yerleşik bir rozete denk geliyorsa O rozet eklenir — eskiden burada
+   * etiket, renk, simge ve açıklama ELLE yeniden kuruluyordu, yani aynı rozetin
+   * ikinci bir kopyası doğuyor ve `getBadgeDetails`'teki tanımla ayrışabiliyordu.
+   * Artık yalnızca kimlik seçiliyor, gerisini tek kaynak (BUILTIN_BADGES) veriyor.
+   */
   if (userSub && userSub.isActive && userSub.planName) {
-    const subPlanNameClean = userSub.planName.trim();
-    const hasSubBadgeInList = normalizedList.some(b => 
-      b.label.toLowerCase() === subPlanNameClean.toLowerCase() ||
-      (subPlanNameClean.toLowerCase().includes('spark') && b.id === 'spark') ||
-      (subPlanNameClean.toLowerCase().includes('destek') && b.id === 'spark') ||
-      (subPlanNameClean.toLowerCase().includes('pro') && b.id === 'c4e_dev') ||
-      (subPlanNameClean.toLowerCase().includes('git') && b.id === 'git_plus') ||
-      (subPlanNameClean.toLowerCase().includes('enterprise') && b.id === 'c4e_admin')
-    );
+    const plan = userSub.planName.trim().toLowerCase();
+    let mappedId: string | null = null;
+    if (plan.includes('spark') || plan.includes('destek')) mappedId = 'spark';
+    else if (plan.includes('pro')) mappedId = 'c4e_dev';
+    else if (plan.includes('git')) mappedId = 'git_plus';
+    else if (plan.includes('enterprise')) mappedId = 'c4e_admin';
 
-    if (!hasSubBadgeInList) {
-      let subColor = '#f59e0b';
-      let subBadgeLabel = subPlanNameClean;
-      let subIcon: 'code' | 'shield' | 'check' | 'git' | 'star' | 'sparkles' = 'sparkles';
-      let subDesc = `Code4Ever ${userSub.planName} desteği kapsamında kullanıcıya tanımlanan özel destekçi rozeti.`;
-
-      if (subPlanNameClean.toLowerCase().includes('spark') || subPlanNameClean.toLowerCase().includes('destek')) {
-        subBadgeLabel = 'Spark Destekçi';
-        subColor = '#f59e0b'; // Amber
-        subIcon = 'sparkles';
-        subDesc = 'Code4Ever açık kaynak projesine maddi destekte bulunan özel Spark destekçi rozetidir. 250MB tek seferde dosya yükleme ayrıcalığı tanır.';
-      } else if (subPlanNameClean.toLowerCase().includes('pro')) {
-        subBadgeLabel = 'Code4Ever Developer';
-        subColor = '#ef4444'; // Red
-        subIcon = 'code';
-      } else if (subPlanNameClean.toLowerCase().includes('git')) {
-        subBadgeLabel = 'Git+';
-        subColor = '#f97316'; // Orange
-        subIcon = 'git';
-      } else if (subPlanNameClean.toLowerCase().includes('enterprise')) {
-        subBadgeLabel = 'Code4Ever Yetkilisi';
-        subColor = '#a855f7'; // Purple
-        subIcon = 'check';
+    if (mappedId) {
+      if (!normalizedList.some((b) => b.id === mappedId)) {
+        normalizedList.push(getBadgeDetails({ id: mappedId }, badgeDefinitions));
       }
-
-      normalizedList.push(getBadgeDetails({
-        id: `sub_${userSub.planId || 'active'}`,
-        label: subBadgeLabel,
-        description: subDesc,
-        color: subColor,
-        icon: subIcon
-      }, badgeDefinitions));
+    } else if (!normalizedList.some((b) => b.label.toLowerCase() === plan)) {
+      normalizedList.push(
+        getBadgeDetails(
+          {
+            id: `sub_${userSub.planId || 'active'}`,
+            label: userSub.planName.trim(),
+            description: `Code4Ever ${userSub.planName} desteği kapsamında kullanıcıya tanımlanan özel destekçi rozeti.`,
+            icon: 'sparkles'
+          },
+          badgeDefinitions
+        )
+      );
     }
   }
 
-  // Deduplicate badges by normalized ID
+  // Kimliğe göre tekilleştir.
   const seenIds = new Set<string>();
   const uniqueList: NormalizedBadge[] = [];
   for (const item of normalizedList) {
@@ -305,77 +332,59 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
     }
   }
 
-  // Sort descending by weight (highest weight first: 10, 9, 8, 7, 6, 1)
+  // En ağırdan hafife.
   uniqueList.sort((a, b) => b.weight - a.weight);
 
-  // In compact/singleHighestWeightOnly mode, show up to 3 badges so Beta, Verified, etc. can all be visible
-  const displayBadges = singleHighestWeightOnly
-    ? uniqueList.slice(0, 3)
-    : uniqueList;
+  // Dar yerlerde en fazla üç rozet: Beta, Doğrulanmış ve bir üst rozet birlikte sığsın.
+  const displayBadges = singleHighestWeightOnly ? uniqueList.slice(0, 3) : uniqueList;
 
   if (displayBadges.length === 0) return null;
 
-  const renderIcon = (badge: NormalizedBadge, sizeClass = "w-3.5 h-3.5") => {
-    if (badge.icon === 'home') {
-      return <Home className={`${sizeClass} flex-shrink-0 fill-emerald-500/20`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'code') {
-      return <Code className={`${sizeClass} flex-shrink-0`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'shield') {
-      // Shield icon completely removed per user request: replace with clean verified checkmark
-      return <CheckCircle2 className={`${sizeClass} flex-shrink-0 fill-current/20`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'check') {
-      return <CheckCircle2 className={`${sizeClass} flex-shrink-0 fill-current/20`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'star') {
-      return <Star className={`${sizeClass} flex-shrink-0`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'sparkles') {
-      return <Sparkles className={`${sizeClass} flex-shrink-0`} style={{ color: badge.color }} />;
-    }
-    if (badge.icon === 'git') {
-      return <GitBranch className={`${sizeClass} flex-shrink-0`} style={{ color: badge.color }} />;
-    }
-    return <Award className={`${sizeClass} flex-shrink-0`} style={{ color: badge.color }} />;
+  const renderIcon = (badge: NormalizedBadge, sizeClass = 'w-3.5 h-3.5', toneClass = '') => {
+    const cls = `${sizeClass} flex-shrink-0 ${toneClass}`;
+    if (badge.icon === 'home') return <Home className={cls} />;
+    if (badge.icon === 'code') return <Code className={cls} />;
+    if (badge.icon === 'shield') return <CheckCircle2 className={cls} />;
+    if (badge.icon === 'check') return <CheckCircle2 className={cls} />;
+    if (badge.icon === 'star') return <Star className={cls} />;
+    if (badge.icon === 'sparkles') return <Sparkles className={cls} />;
+    if (badge.icon === 'git') return <GitBranch className={cls} />;
+    return <Award className={cls} />;
   };
 
   return (
     <>
       <div className={className}>
-        {displayBadges.map((badge, idx) => (
-          <button
-            type="button"
-            key={`${badge.id}_${idx}`}
-            title={badge.label}
-            // Metin etiketi kapalıyken rozet yalnızca bir simge; erişilebilir bir adı
-            // olmazsa ekran okuyucuda "düğme" diye geçer.
-            aria-label={badge.label}
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              setSelectedBadgeForDetail(badge);
-            }}
-            style={{
-              backgroundColor: `${badge.color}18`,
-              borderColor: `${badge.color}45`,
-              color: badge.color
-            }}
-            /*
-             * Rozet tıklanabilir: detay penceresini açıyor. Fare ile 24px'lik hap boyutu
-             * doğru duruyor ama parmakla vurulamayacak kadar küçük, bu yüzden dokunmatik
-             * cihazlarda taban 36px'e çıkıyor. Tasarım masaüstünde aynı kalıyor.
-             */
-            className="inline-flex items-center justify-center gap-1 px-2 min-h-6 pointer-coarse:min-h-9 pointer-coarse:px-3 rounded-full border text-[12px] font-semibold tracking-wide shadow-sm hover:scale-110 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {renderIcon(badge)}
-            {showTextLabels && <span>{badge.label}</span>}
-          </button>
-        ))}
+        {displayBadges.map((badge, idx) => {
+          const tone = emphasisOf(badge.weight);
+          return (
+            <button
+              type="button"
+              key={`${badge.id}_${idx}`}
+              title={badge.label}
+              // Metin etiketi kapalıyken rozet yalnızca bir simge; erişilebilir bir adı
+              // olmazsa ekran okuyucuda "düğme" diye geçer.
+              aria-label={badge.label}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setSelectedBadgeForDetail(badge);
+              }}
+              /*
+               * Rozet tıklanabilir: detay penceresini açıyor. Fare ile 24px'lik hap boyutu
+               * doğru duruyor ama parmakla vurulamayacak kadar küçük, bu yüzden dokunmatik
+               * cihazlarda taban 36px'e çıkıyor. Tasarım masaüstünde aynı kalıyor.
+               */
+              className={`inline-flex items-center justify-center gap-1 px-2 min-h-6 pointer-coarse:min-h-9 pointer-coarse:px-3 rounded-full border text-[12px] font-semibold tracking-wide transition-all cursor-pointer hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tone.pill}`}
+            >
+              {renderIcon(badge, 'w-3.5 h-3.5', tone.icon)}
+              {showTextLabels && <span>{badge.label}</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Badge Detail Modal */}
+      {/* Rozet detay penceresi */}
       {selectedBadgeForDetail && (
         <div
           className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
@@ -388,57 +397,50 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
             className="c4e-sheet relative w-full max-w-sm overflow-hidden text-center p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Top Glow in badge color */}
-            <div
-              className="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-48 rounded-full opacity-35 blur-2xl pointer-events-none"
-              style={{ backgroundColor: selectedBadgeForDetail.color }}
-            />
+            {/*
+              Tepe parıltısı rozetin rengiyle çiziliyordu; renk kalkınca nötr bir
+              aydınlanmaya dönüştü. Pencerenin kendisi `c4e-sheet`, yani zaten temanın
+              yüzeyi — sabit renk kalmadı.
+            */}
+            <div className="pointer-events-none absolute -top-12 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-white/10 opacity-60 blur-2xl" />
 
-            {/* Close Button */}
             <button
+              type="button"
               onClick={() => setSelectedBadgeForDetail(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] text-zinc-400 hover:text-white transition-colors"
+              aria-label="Kapat"
+              className="absolute top-4 right-4 p-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] text-zinc-400 hover:text-foreground transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="w-4 h-4" />
             </button>
 
-            {/* Centered Badge Logo Container */}
             <div className="pt-2 flex justify-center relative">
               <div
-                className="w-20 h-20 rounded-2xl flex items-center justify-center ring-4 ring-white/10 shadow-2xl transition-transform hover:scale-105"
-                style={{
-                  backgroundColor: `${selectedBadgeForDetail.color}25`,
-                  borderColor: selectedBadgeForDetail.color,
-                  borderWidth: '2px',
-                  color: selectedBadgeForDetail.color
-                }}
+                className={`flex h-20 w-20 items-center justify-center rounded-2xl border-2 shadow-2xl ring-4 ring-white/10 transition-transform hover:scale-105 ${
+                  emphasisOf(selectedBadgeForDetail.weight).pill
+                }`}
               >
-                {renderIcon(selectedBadgeForDetail, "w-10 h-10")}
+                {renderIcon(
+                  selectedBadgeForDetail,
+                  'w-10 h-10',
+                  emphasisOf(selectedBadgeForDetail.weight).icon
+                )}
               </div>
             </div>
 
-            {/* Title */}
             <div className="relative">
-              <h3 className="text-lg font-extrabold text-white tracking-tight">
+              <h3 className="text-lg font-extrabold text-foreground tracking-tight">
                 {selectedBadgeForDetail.label}
               </h3>
             </div>
 
-            {/* Badge Description */}
-            <div
-              className="p-4 rounded-2xl border text-xs text-zinc-300 leading-relaxed font-sans text-center shadow-inner"
-              style={{
-                backgroundColor: `${selectedBadgeForDetail.color}0d`,
-                borderColor: `${selectedBadgeForDetail.color}35`
-              }}
-            >
+            <div className="rounded-2xl border border-white/[0.09] bg-white/[0.04] p-4 text-center font-sans text-xs leading-relaxed text-zinc-300 shadow-inner">
               <p className="font-medium">{selectedBadgeForDetail.description}</p>
             </div>
 
-            {/* Close Action */}
             <button
+              type="button"
               onClick={() => setSelectedBadgeForDetail(null)}
-              className="c4e-ghost w-full py-2.5 font-bold text-xs text-white"
+              className="c4e-ghost w-full py-2.5 font-bold text-xs text-foreground"
             >
               Tamam
             </button>
@@ -448,4 +450,3 @@ export const UserBadges: React.FC<UserBadgesProps> = ({
     </>
   );
 };
-

@@ -27,7 +27,7 @@ export const PublicPageShell: React.FC<PublicPageShellProps> = ({
   const tr = language === 'tr';
 
   return (
-    <div className="min-h-screen w-full bg-[#0a0a14] text-zinc-200 font-display">
+    <div className="min-h-screen w-full bg-[#0a0a0a] text-zinc-200 font-display">
       {/* Top bar */}
       <header className="c4e-topbar z-30">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-2.5">

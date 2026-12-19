@@ -1,18 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <linearGradient id="c4e-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6" />
-      <stop offset="50%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#8b5cf6" />
-    </linearGradient>
-    <linearGradient id="c4e-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="100%" stop-color="#020617" />
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="128" fill="url(#c4e-bg)"/>
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="url(#c4e-grad)" stroke-width="8" opacity="0.4"/>
-  <path d="M160 176L80 256L160 336" stroke="url(#c4e-grad)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M352 176L432 256L352 336" stroke="url(#c4e-grad)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <path d="M288 144L224 368" stroke="url(#c4e-grad)" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Code4Ever">
+  <!--
+    Code4Ever marka işareti — ARKA PLANSIZ (NoBG).
+
+    Site simgesindeki işaretin ta kendisi: yuvarlatılmış kare çerçeve ve içinde "C" ile "O".
+    Geometri logo-512.png üzerinden piksel piksel ölçüldü (çerçeve 23..489, köşe yarıçapı 61;
+    C merkezi 148,256; O merkezi 361,256; dış yarıçap 73-74). Eski logo.svg 84 parçalı bir
+    bitmap izidir — bu dosya aynı işaretin elle çizilmiş, her ölçekte net duran hâli.
+
+    Dolgu YOK ve renk `currentColor`: işaret siyah zeminde beyaz, beyaz zeminde siyah olur.
+    Bu yüzden tema değiştiğinde ayrı bir logo dosyası gerekmiyor.
+  -->
+  <rect x="36" y="36" width="440" height="440" rx="48" stroke="currentColor" stroke-width="26"/>
+  <path d="M197.18 286.73 A58 58 0 1 1 197.18 225.27" stroke="currentColor" stroke-width="32" stroke-linecap="butt"/>
+  <circle cx="361" cy="256" r="57" stroke="currentColor" stroke-width="32"/>
 </svg>

@@ -317,7 +317,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 alt={currentComm.name}
                 className="w-full h-full object-cover opacity-75 blur-sm scale-110"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#141420] via-[#121215]/50 to-black/40" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#121212]/50 to-black/40" />
             </div>
 
             <div className="px-5 pb-5 relative">
@@ -326,9 +326,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <img
                     src={currentComm.avatar_url}
                     alt={currentComm.name}
-                    className="c4e-card w-20 h-20 object-cover ring-4 ring-[#141420]"
+                    className="c4e-card w-20 h-20 object-cover ring-4 ring-[#141414]"
                   />
-                  <div className="absolute -bottom-1 -right-1 bg-purple-600 text-white p-1 rounded-lg border-2 border-[#121215]">
+                  <div className="absolute -bottom-1 -right-1 bg-purple-600 text-white p-1 rounded-lg border-2 border-[#121212]">
                     <Users className="w-3.5 h-3.5" />
                   </div>
                 </div>
@@ -445,7 +445,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 />
               )}
               <div
-                className="absolute inset-0 bg-gradient-to-t from-[#141420] via-transparent to-black/30"
+                className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-black/30"
                 style={showThemeBanner ? { opacity: cardTheme!.banner.overlayOpacity / 100 } : undefined}
               />
             </div>
@@ -458,7 +458,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <UserAvatar
                     src={profileData.avatar_url || `https://unavatar.io/github/${profileData.username}`}
                     name={profileData.display_name || profileData.username}
-                    className="w-20 h-20 rounded-2xl ring-4 ring-[#141420] shadow-xl text-lg"
+                    className="w-20 h-20 rounded-2xl ring-4 ring-[#141414] shadow-xl text-lg"
                   />
                 </div>
 

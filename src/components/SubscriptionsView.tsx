@@ -32,7 +32,7 @@ export const SubscriptionsView: React.FC<SubscriptionsViewProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto p-4 md:p-6 space-y-8 animate-in fade-in duration-300">
       {/* Header Banner */}
-      <div className="relative rounded-3xl p-6 md:p-10 border border-white/[0.07] bg-gradient-to-b from-zinc-900/90 via-[#0a0a14] to-[#0a0a14] shadow-2xl overflow-hidden text-center space-y-4">
+      <div className="relative rounded-3xl p-6 md:p-10 border border-white/[0.07] bg-gradient-to-b from-zinc-900/90 via-[#0a0a0a] to-[#0a0a0a] shadow-2xl overflow-hidden text-center space-y-4">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold">

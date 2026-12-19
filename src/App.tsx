@@ -60,6 +60,7 @@ import {
   subscribeToUserIncomingMessages,
   loadStoredNotifications,
   saveStoredNotifications,
+  notifyPostInteraction,
   subscribeToUserNotifications,
   fetchNotificationsFromSupabase,
   markNotificationAsReadInSupabase,
@@ -789,6 +790,24 @@ export default function App() {
       liked_by: updatedLikedBy,
       likes_count: updatedLikesCount
     });
+
+    /*
+     * Gönderi sahibine haber ver. Daha önce buradan HİÇBİR bildirim çıkmıyordu: biri
+     * gönderini beğendiğinde haberin olmuyordu.
+     *
+     * Yalnızca beğeni EKLENİRKEN (`nextIsLiked`), geri alınırken değil — "beğenini geri
+     * aldı" diye bir bildirim yok. Kendi gönderini beğenmen de bildirim üretmiyor; bu
+     * kontrol `notifyPostInteraction` içinde.
+     */
+    if (nextIsLiked) {
+      notifyPostInteraction({
+        kind: 'like',
+        postId: id,
+        recipientUsername: target.author?.username || '',
+        actor: { username: user.username, display_name: user.display_name, avatar_url: user.avatar_url },
+        content: 'gönderini beğendi.'
+      });
+    }
   };
 
   const handleRepostPost = (id: string) => {
@@ -825,6 +844,16 @@ export default function App() {
       reposted_by: updatedRepostedBy,
       reposts_count: updatedRepostsCount
     });
+
+    if (nextIsReposted) {
+      notifyPostInteraction({
+        kind: 'repost',
+        postId: id,
+        recipientUsername: target.author?.username || '',
+        actor: { username: user.username, display_name: user.display_name, avatar_url: user.avatar_url },
+        content: 'gönderini yeniden paylaştı.'
+      });
+    }
   };
 
   const handleBookmarkPost = (id: string) => {
@@ -1057,22 +1086,26 @@ export default function App() {
       comments_count: newCommentsCount
     });
 
-    // Notify author if commenter is not post author
-    if (target.author.username !== user.username) {
-      const authorNotif: NotificationItem = {
-        id: `notif_${Date.now()}`,
-        type: 'comment',
-        actor: {
-          username: user.username,
-          display_name: user.display_name,
-          avatar_url: user.avatar_url
-        },
-        content: `gönderinize yorum yaptı: "${sanitizedComment.substring(0, 60)}"`,
-        time_ago: 'Az önce',
-        is_read: false
-      };
-      triggerNotification(authorNotif);
-    }
+    /*
+     * Gönderi sahibine haber ver.
+     *
+     * ESKİ HÂLİ BOZUKTU. Burada `recipient_id`, `target_id` ve `created_at` ALANLARI OLMAYAN
+     * bir bildirim kurulup `triggerNotification` ile YEREL duruma ekleniyordu. Sonuç: yorumu
+     * yazan kişi kendi ekranında "gönderinize yorum yaptı" bildirimi görüyordu, gönderinin
+     * sahibine ise hiçbir şey gitmiyordu. Ayrıca `created_at` olmadığı için bildirim listede
+     * "Daha önce" kovasına düşüyor ve tarihi boş görünüyordu.
+     *
+     * Karşılaştırma da küçük/büyük harfe duyarlıydı; artık `notifyPostInteraction` iki tarafı
+     * da küçük harfe indirip karşılaştırıyor.
+     */
+    notifyPostInteraction({
+      kind: 'comment',
+      postId,
+      recipientUsername: target.author?.username || '',
+      actor: { username: user.username, display_name: user.display_name, avatar_url: user.avatar_url },
+      dedupeKey: newComment.id,
+      content: `gönderine yorum yaptı: "${sanitizedComment.substring(0, 60)}"`
+    });
   };
 
   const handleCreateJobListing = async (newListing: JobListing) => {
@@ -1087,13 +1120,16 @@ export default function App() {
     await deleteJobListingService(jobId);
   };
 
-  const handleSubmitJobApplication = async (application: JobApplication) => {
+  const handleSubmitJobApplication = async (application: JobApplication): Promise<boolean> => {
     const success = await submitJobApplicationService(application, (notif) => {
       triggerNotification(notif);
     });
     if (success) {
       setJobListings(loadStoredJobListings());
     }
+    /* Sonuç artık geri dönüyor: başvuru penceresi başarısızlığı gösterebilsin diye.
+       Eskiden burada yutuluyordu ve pencere her hâlükârda "gönderildi" diyordu. */
+    return success;
   };
 
   const handleToggleJoinCommunity = async (id: string) => {
@@ -1335,7 +1371,7 @@ export default function App() {
   if (isBanned || isSuspended) {
     return (
       <div className="min-h-screen w-full bg-[#09090b] text-white flex items-center justify-center p-6 text-center select-none font-sans">
-        <div className="w-full max-w-md p-8 rounded-3xl bg-[#0c0c0e] border border-red-500/30 space-y-4 shadow-2xl relative overflow-hidden">
+        <div className="w-full max-w-md p-8 rounded-3xl bg-[#0c0c0c] border border-red-500/30 space-y-4 shadow-2xl relative overflow-hidden">
           <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-500 flex items-center justify-center mx-auto">
             <AlertTriangle className="w-8 h-8" />
           </div>

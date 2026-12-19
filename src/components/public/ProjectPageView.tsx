@@ -340,7 +340,7 @@ export const ProjectPageView: React.FC<ProjectPageViewProps> = ({
           {/* Kapağın alt kenarı panelin içeriğine yumuşak geçsin: keskin bir kesik,
               görselin orada "bittiğini" değil "kırpıldığını" gösteriyordu. */}
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0d0d18] to-transparent"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#0d0d0d] to-transparent"
             aria-hidden="true"
           />
 

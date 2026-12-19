@@ -28,6 +28,7 @@ import { UserProfile, DynamicTheme } from '../types';
 import { verifyAdminAccess } from '../utils/securityHelper';
 import { Button } from './ui/button';
 import { UserAvatar } from './ui/avatar';
+import { BrandMark } from './ui/BrandMark';
 import { isPWARunningStandalone } from '../utils/pwaHelper';
 
 interface SidebarProps {
@@ -154,6 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('feed')}
             className="cursor-pointer flex items-center gap-1.5"
           >
+            <BrandMark className="h-6 w-6 flex-none text-foreground" decorative />
             <span className="text-base font-extrabold text-white tracking-tight">Code4Ever</span>
           </div>
         </div>
@@ -183,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[16px] rounded-full bg-red-500 px-1 text-center text-[12px] font-bold leading-4 text-white ring-2 ring-[#0a0a14]">
+              <span className="absolute top-1 right-1 min-w-[16px] rounded-full bg-red-500 px-1 text-center text-[12px] font-bold leading-4 text-white ring-2 ring-[#0a0a0a]">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
@@ -215,7 +217,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="space-y-4">
               {/* Drawer Top Header */}
               <div className="flex items-center justify-between pb-3 border-b border-white/[0.07]">
-                <span className="text-lg font-extrabold text-white tracking-tight">Code4Ever</span>
+                <span className="flex items-center gap-2">
+                  <BrandMark className="h-6 w-6 flex-none text-foreground" decorative />
+                  <span className="text-lg font-extrabold text-white tracking-tight">Code4Ever</span>
+                </span>
                 <button
                   onClick={() => setIsMobileDrawerOpen(false)}
                   className="p-1.5 rounded-xl text-zinc-400 hover:text-white hover:bg-white/[0.09] transition-colors cursor-pointer"
@@ -442,7 +447,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     />
                     {/* Online indicator, mirroring the reference design. */}
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[#0a0a14]" />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[#0a0a0a]" />
                   </span>
                 ) : (
                   <item.icon
@@ -452,7 +457,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {/* Unread counters ride on the icon rather than adding a second row. */}
                 {item.badge ? (
-                  <span className="absolute right-[18%] top-1.5 min-w-[17px] rounded-full bg-red-500 px-1 text-center text-[12px] font-bold leading-[17px] text-white ring-2 ring-[#0a0a14]">
+                  <span className="absolute right-[18%] top-1.5 min-w-[17px] rounded-full bg-red-500 px-1 text-center text-[12px] font-bold leading-[17px] text-white ring-2 ring-[#0a0a0a]">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 ) : null}
@@ -475,10 +480,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="group flex cursor-pointer items-center gap-2.5 transition-opacity hover:opacity-90"
               onClick={() => setActiveTab('feed')}
             >
-              <span className="flex h-8 w-8 flex-none items-center justify-center rounded-[11px] bg-gradient-to-br from-blue-400 via-indigo-500 to-fuchsia-500 shadow-[0_6px_18px_-4px_rgba(129,140,248,0.85)]">
-                <Code2 className="h-4 w-4 text-white" strokeWidth={2.6} />
-              </span>
-              <span className="brand-gradient-text text-xl font-extrabold tracking-tight">Code4Ever</span>
+              <BrandMark className="h-8 w-8 flex-none text-foreground" decorative />
+              <span className="text-xl font-extrabold tracking-tight text-foreground">Code4Ever</span>
             </div>
           </div>
 

@@ -582,13 +582,12 @@ export const FeedView: React.FC<FeedViewProps> = ({
       )}
 
       {/* Category Pills Filter Bar */}
-      <div className="px-4 py-2.5 bg-[#0a0a0c] border-b border-white/[0.07] overflow-x-auto no-scrollbar flex items-center gap-1.5">
+      <div className="px-4 py-2.5 bg-[#0a0a0a] border-b border-white/[0.07] overflow-x-auto no-scrollbar flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setFeedCategoryFilter('all')}
           className={`c4e-pill text-xs font-bold whitespace-nowrap cursor-pointer ${feedCategoryFilter === 'all' ? 'c4e-pill-on' : ''}`}
         >
-          <span>🌟</span>
           <span>{language === 'tr' ? 'Tüm Akış' : 'All Posts'}</span>
         </button>
 
@@ -605,7 +604,9 @@ export const FeedView: React.FC<FeedViewProps> = ({
                   : 'bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.09] border border-white/[0.07]'
               }`}
             >
-              <span>{cat.icon || '🏷️'}</span>
+              {/* Simgesi olmayan kategoride yer tutucu emoji BASILMIYOR; eskiden
+                  her simgesiz kategori '🏷️' ile çiziliyordu. */}
+              {cat.icon && <span className="c4e-glyph">{cat.icon}</span>}
               <span>{cat.name}</span>
             </button>
           );

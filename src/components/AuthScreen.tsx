@@ -18,6 +18,7 @@
  * görmek için var, katılmak için değil.
  */
 import React, { useState } from 'react';
+import { BrandMark } from './ui/BrandMark';
 import { Github, Shield, Sparkles, Code2, GitFork, MessageSquare, Zap, ArrowRight } from 'lucide-react';
 import { UserProfile } from '../types';
 import { signInWithGitHubSupabase, saveStoredProfile, DEFAULT_USER } from '../services/supabaseClient';
@@ -160,7 +161,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {tr ? 'Türkiye geliştirici ekosistemi' : 'Developer ecosystem'}
           </span>
 
-          <h1 className="mt-5 text-5xl font-extrabold tracking-tight">
+          <h1 className="mt-5 flex items-center gap-4 text-5xl font-extrabold tracking-tight">
+            <BrandMark className="h-12 w-12 flex-none text-foreground" decorative />
             <span className="c4e-gradient-text">Code4Ever</span>
           </h1>
 
@@ -190,6 +192,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {/* Dar ekranda markayı kart taşıyor: sol sütun gizli olduğu için başka
               hiçbir yerde görünmüyor. */}
           <div className="mb-6 text-center lg:hidden">
+            <BrandMark className="mx-auto mb-3 h-11 w-11 text-foreground" decorative />
             <h1 className="text-3xl font-extrabold tracking-tight">
               <span className="c4e-gradient-text">Code4Ever</span>
             </h1>

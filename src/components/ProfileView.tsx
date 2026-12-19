@@ -399,7 +399,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             )
           )}
           <div
-            className="absolute inset-0 bg-gradient-to-t from-[#0a0a14] via-transparent to-black/30"
+            className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/30"
             style={showThemeBanner ? { opacity: profileTheme!.banner.overlayOpacity / 100 } : undefined}
           />
         </div>
@@ -409,7 +409,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <UserAvatar
               src={view.avatar_url}
               name={view.display_name || view.username}
-              className="w-24 h-24 ring-4 ring-[#0a0a14] shadow-2xl text-xl"
+              className="w-24 h-24 ring-4 ring-[#0a0a0a] shadow-2xl text-xl"
             />
           </div>
 

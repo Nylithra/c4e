@@ -87,7 +87,7 @@ export const CommunityFeedHeader: React.FC<CommunityFeedHeaderProps> = ({
       {/* Banner */}
       <div className={`h-32 md:h-40 w-full overflow-hidden relative ${ownBanner ? 'bg-white/[0.04]' : 'c4e-banner-fallback'}`}>
         {ownBanner && <img src={ownBanner} alt="" className="w-full h-full object-cover opacity-80" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a14] via-[#09090b]/40 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-[#09090b]/40 to-black/30" />
 
         {onBack && (
           <button
@@ -121,12 +121,12 @@ export const CommunityFeedHeader: React.FC<CommunityFeedHeaderProps> = ({
             <img
               src={ownAvatar}
               alt={community.name}
-              className="c4e-sheet w-20 h-20 object-cover ring-4 ring-[#0a0a14]"
+              className="c4e-sheet w-20 h-20 object-cover ring-4 ring-[#0a0a0a]"
             />
           ) : (
             <span
               aria-label={community.name}
-              className="flex h-20 w-20 select-none items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 text-2xl font-extrabold text-white ring-4 ring-[#0a0a14] shadow-2xl"
+              className="flex h-20 w-20 select-none items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 text-2xl font-extrabold text-white ring-4 ring-[#0a0a0a] shadow-2xl"
             >
               {initials}
             </span>

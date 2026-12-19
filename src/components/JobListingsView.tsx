@@ -203,9 +203,25 @@ export const JobListingsView: React.FC<JobListingsViewProps> = ({
             const isOwner = (currentUser?.username && authorUsername) 
               ? authorUsername.toLowerCase() === currentUser.username.toLowerCase()
               : false;
-            const hasApplied = (job.applied_by || []).includes(currentUser.id || '') ||
-              (job.applied_by || []).includes(currentUser.username) ||
-              (job.applications || []).some((a) => a.applicant_username === currentUser.username);
+            /*
+             * "Başvurdu mu?" KONTROLÜ ARTIK BÜYÜK/KÜÇÜK HARFE DUYARSIZ.
+             *
+             * Eskiden üç karşılaştırma da birebir eşitlikti. Kullanıcı adı veritabanında
+             * "Nylithra", oturumda "nylithra" olarak durduğunda hiçbiri tutmuyordu ve
+             * başvuru yapıldıktan sonra bile "Başvur" düğmesi duruyordu — kullanıcı
+             * tekrar tekrar başvurmayı deniyor, sunucu sessizce yok sayıyordu.
+             *
+             * `currentUser.id` karşılaştırması kaldırıldı: `applied_by` artık yalnızca
+             * kullanıcı adı taşıyor (başvuru gönderen tarafta da öyle yazılıyor), kimlik
+             * koymak yalnızca yanlış eşleşme üretiyordu.
+             */
+            const meLower = (currentUser?.username || '').toLowerCase().trim();
+            const hasApplied = Boolean(meLower) && (
+              (job.applied_by || []).some((u) => (u || '').toLowerCase().trim() === meLower) ||
+              (job.applications || []).some(
+                (a) => (a.applicant_username || '').toLowerCase().trim() === meLower
+              )
+            );
 
             return (
               <div
@@ -303,7 +319,15 @@ export const JobListingsView: React.FC<JobListingsViewProps> = ({
                       >
                         <Eye className="w-3.5 h-3.5 text-zinc-300" />
                         <span>
-                          {language === 'tr' ? 'Başvuruları Gör' : 'View Applicants'} ({job.applications?.length || 0})
+                          {/*
+                            * Sayı `applications_count` sütunundan okunuyor, dizinin
+                            * uzunluğundan değil. Dizi RLS'e tabi: ilan sahibi hepsini
+                            * görür ama satır henüz birleştirilmemişse (ilk yüklemede)
+                            * dizi boş gelir ve düğme "(0)" yazardı. Sütun her zaman
+                            * doğru sayıyı taşıyor; dizi doluysa ikisinin büyüğü alınıyor.
+                            */}
+                          {language === 'tr' ? 'Başvuruları Gör' : 'View Applicants'} (
+                          {Math.max(Number(job.applications_count) || 0, job.applications?.length || 0)})
                         </span>
                       </button>
                     ) : hasApplied ? (

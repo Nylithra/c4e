@@ -11,7 +11,9 @@
     "lint": "tsc --noEmit",
     "build:vercel": "vite build && esbuild src/server/vercelEntry.ts --bundle --platform=node --format=cjs --packages=external --banner:js='/* OLUSTURULMUS DOSYA - ELLE DUZENLEMEYIN. Kaynak: src/server/vercelEntry.ts. Yeniden uretmek icin: npm run build:fn */' --outfile=api/index.js",
     "build:fn": "esbuild src/server/vercelEntry.ts --bundle --platform=node --format=cjs --packages=external --banner:js='/* OLUSTURULMUS DOSYA - ELLE DUZENLEMEYIN. Kaynak: src/server/vercelEntry.ts. Yeniden uretmek icin: npm run build:fn */' --outfile=api/index.js",
-    "test:guvenlik": "node tests/guvenlik/oauth_yenileme.mjs"
+    "test:guvenlik": "node tests/guvenlik/oauth_yenileme.mjs",
+    "test:duzeltmeler": "node tests/duzeltmeler/rozet_ve_bildirim.mjs",
+    "test": "npm run lint && npm run test:duzeltmeler"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

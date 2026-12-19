@@ -11,7 +11,10 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="Geliştiriciler için modern topluluk ve sosyal kodlama platformu" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" href="/logo-192.png" />
+    <!-- SVG simge once geliyor: destekleyen tarayici onu secer ve her yakinlastirmada net
+         kalir; desteklemeyen tarayici asagidaki PNG'ye duser. -->
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png" />
     <link rel="apple-touch-icon" href="/logo-192.png" />
     <!--
       Content Security Policy (hardened).

@@ -83,7 +83,7 @@ export const CodeSnippetBlock: React.FC<CodeSnippetBlockProps> = ({ snippet, lan
       </div>
 
       <div className="relative">
-        <pre className="text-xs text-emerald-400/95 overflow-x-auto no-scrollbar p-1.5 leading-relaxed whitespace-pre font-mono select-text bg-[#0a0a14]/80 rounded-xl border border-zinc-900 [-webkit-overflow-scrolling:touch]">
+        <pre className="text-xs text-emerald-400/95 overflow-x-auto no-scrollbar p-1.5 leading-relaxed whitespace-pre font-mono select-text bg-[#0a0a0a]/80 rounded-xl border border-zinc-900 [-webkit-overflow-scrolling:touch]">
           <code>{displayedCode}</code>
         </pre>
       </div>

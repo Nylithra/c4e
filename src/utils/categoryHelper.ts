@@ -8,13 +8,25 @@ export interface DynamicCategory {
 
 const STORAGE_KEY = 'code4ever_dynamic_categories';
 
+/*
+ * VARSAYILAN KATEGORİLER — EMOJİSİZ.
+ *
+ * Altısı da renkli emojiyle geliyordu (💬 💻 🎨 ❓ 🤖 🚀). Siyah-beyaz bir arayüzde
+ * kategori şeridi sayfadaki tek renk kümesine dönüşüyordu; üstelik emoji dizilmiş
+ * sekmeler "hazır şablon" izlenimi veren en belirgin şeydi.
+ *
+ * Etiketler zaten kendi başına okunuyor, simge bilgi taşımıyordu. Emoji DESTEĞİ
+ * kaldırılmadı: kullanıcı kendi kategorisini oluştururken hâlâ bir simge seçebiliyor,
+ * yalnızca gelen varsayılanlar sade. Şeritte kalan emojiler de gri çiziliyor
+ * (.c4e-cat-icon), böylece kullanıcı ne seçerse seçsin tema tek parça kalıyor.
+ */
 export const DEFAULT_DYNAMIC_CATEGORIES: DynamicCategory[] = [
-  { id: 'genel', name: 'Genel & Sohbet', icon: '💬' },
-  { id: 'yazilim', name: 'Yazılım & Kodlama', icon: '💻' },
-  { id: 'tasarim', name: 'Tasarım & UI', icon: '🎨' },
-  { id: 'soru_cevap', name: 'Soru & Cevap', icon: '❓' },
-  { id: 'yapay_zeka', name: 'Yapay Zeka', icon: '🤖' },
-  { id: 'proje_vitrini', name: 'Proje Vitrini', icon: '🚀' }
+  { id: 'genel', name: 'Genel & Sohbet' },
+  { id: 'yazilim', name: 'Yazılım & Kodlama' },
+  { id: 'tasarim', name: 'Tasarım & UI' },
+  { id: 'soru_cevap', name: 'Soru & Cevap' },
+  { id: 'yapay_zeka', name: 'Yapay Zeka' },
+  { id: 'proje_vitrini', name: 'Proje Vitrini' }
 ];
 
 export function getStoredCategories(): DynamicCategory[] {
@@ -60,7 +72,7 @@ export function createSlug(text: string): string {
 export function addCustomCategory(name: string, icon = '🏷️', username?: string): DynamicCategory {
   const trimmed = name.trim();
   if (!trimmed) {
-    return { id: 'genel', name: 'Genel & Sohbet', icon: '💬' };
+    return { id: 'genel', name: 'Genel & Sohbet' };
   }
 
   const existingList = getStoredCategories();

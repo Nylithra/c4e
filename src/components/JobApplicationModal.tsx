@@ -9,7 +9,9 @@ interface JobApplicationModalProps {
   listing: JobListing | null;
   currentUser: UserProfile;
   language: 'tr' | 'en';
-  onSubmitApplication: (application: JobApplication) => void;
+  /* Gönderimin SONUCU gerekiyor: `false` dönerse pencere "gönderildi" dememeli.
+     Eski imza `=> void` idi ve sonuç hiç görülmüyordu. */
+  onSubmitApplication: (application: JobApplication) => void | boolean | Promise<boolean | void>;
 }
 
 export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
@@ -93,7 +95,13 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
     setIsSubmitting(true);
 
     const application: JobApplication = {
-      id: `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      /*
+       * Belirlenimci kimlik: aynı kişinin aynı ilana ikinci başvurusu veritabanında
+       * birincil anahtar çakışmasına düşsün diye. Rastgele kimlik ("app_<zaman>_<rastgele>")
+       * her denemede yeni bir satır üretiyordu. Servis tarafı da aynı biçimi kuruyor;
+       * ikisi aynı olmalı, yoksa yerel kayıt ile sunucudaki satır ayrışır.
+       */
+      id: `app_${listing.id}_${(currentUser.username || '').toLowerCase().trim()}`,
       job_id: listing.id,
       job_title: listing.title,
       applicant_user_id: currentUser.id || `usr_${currentUser.username}`,
@@ -110,14 +118,40 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
       status: 'pending'
     };
 
-    onSubmitApplication(application);
-    setIsSuccess(true);
-    setIsSubmitting(false);
-
-    setTimeout(() => {
-      setIsSuccess(false);
-      onClose();
-    }, 1200);
+    /*
+     * SONUCU BEKLE.
+     *
+     * Eskiden `onSubmitApplication(application)` çağrılıp hemen ardından `setIsSuccess(true)`
+     * yapılıyordu — çağrı asenkron olduğu için başvuru reddedilse bile (ilan silinmiş,
+     * yetki yok, bağlantı yok) kullanıcı "Başvurunuz gönderildi" ekranını görüyordu.
+     * Artık sonuç bekleniyor; `false` dönerse başarı ekranı açılmıyor ve sebep yazılıyor.
+     */
+    void (async () => {
+      try {
+        const result = await onSubmitApplication(application);
+        if (result === false) {
+          setError(
+            language === 'tr'
+              ? 'Başvuru gönderilemedi. İlan kaldırılmış olabilir; sayfayı yenileyip tekrar deneyin.'
+              : 'The application could not be sent. The listing may have been removed; refresh and try again.'
+          );
+          return;
+        }
+        setIsSuccess(true);
+        setTimeout(() => {
+          setIsSuccess(false);
+          onClose();
+        }, 1200);
+      } catch (err) {
+        setError(
+          language === 'tr'
+            ? `Başvuru gönderilemedi: ${err instanceof Error ? err.message : String(err)}`
+            : `Could not send the application: ${err instanceof Error ? err.message : String(err)}`
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    })();
   };
 
   return (

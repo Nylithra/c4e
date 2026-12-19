@@ -166,7 +166,7 @@ export const CommunitiesView: React.FC<CommunitiesViewProps> = ({
                         alt={comm.name}
                         className="w-full h-full object-cover opacity-45 group-hover:opacity-65 transition-opacity"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0e] via-[#0a0a14]/50 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0c0c0c] via-[#0a0a0a]/50 to-transparent" />
                     </div>
                   )}
 

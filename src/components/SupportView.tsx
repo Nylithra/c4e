@@ -254,7 +254,7 @@ export const SupportView: React.FC<SupportViewProps> = ({
   return (
     <div className="w-full max-w-5xl mx-auto p-4 md:p-6 space-y-8 animate-in fade-in duration-300">
       {/* Hero Banner */}
-      <div className="relative rounded-3xl p-6 md:p-10 border border-white/[0.07] bg-gradient-to-b from-zinc-900/90 via-[#0a0a14] to-[#0a0a14] shadow-2xl overflow-hidden text-center space-y-4">
+      <div className="relative rounded-3xl p-6 md:p-10 border border-white/[0.07] bg-gradient-to-b from-zinc-900/90 via-[#0a0a0a] to-[#0a0a0a] shadow-2xl overflow-hidden text-center space-y-4">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold">
@@ -294,7 +294,7 @@ export const SupportView: React.FC<SupportViewProps> = ({
 
       {/* Main Card: Spark Bağış Kartı */}
       <div className="max-w-2xl mx-auto">
-        <div className="relative rounded-3xl p-6 md:p-8 border border-amber-500/50 bg-[#0e0d10] shadow-2xl shadow-amber-500/5 ring-1 ring-amber-500/20 space-y-6">
+        <div className="relative rounded-3xl p-6 md:p-8 border border-amber-500/50 bg-[#0e0e0e] shadow-2xl shadow-amber-500/5 ring-1 ring-amber-500/20 space-y-6">
           {/* Top badge */}
           <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 text-zinc-950 text-[13px] font-extrabold uppercase tracking-wider shadow-lg flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 fill-zinc-950" />
@@ -597,7 +597,7 @@ export const SupportView: React.FC<SupportViewProps> = ({
       {/* ========================================================= */}
       {isClaimModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-[#0f0e12] border-2 border-amber-500/60 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-amber-500/15 text-left space-y-5 animate-in zoom-in-95">
+          <div className="relative w-full max-w-md bg-[#0f0f0f] border-2 border-amber-500/60 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-amber-500/15 text-left space-y-5 animate-in zoom-in-95">
             {/* Close button */}
             <button
               type="button"
@@ -739,7 +739,7 @@ export const SupportView: React.FC<SupportViewProps> = ({
       )}
       {isNoticeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-[#0f0e12] border-2 border-amber-500/80 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-amber-500/20 text-center space-y-5 animate-in zoom-in-95">
+          <div className="relative w-full max-w-md bg-[#0f0f0f] border-2 border-amber-500/80 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-amber-500/20 text-center space-y-5 animate-in zoom-in-95">
             {/* Close button */}
             <button
               type="button"

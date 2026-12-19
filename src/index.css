@@ -77,28 +77,213 @@
   --text-3xl--line-height: 1.22;
 }
 
+
+/* ================================================================
+ * PALET — TEK RENK (MONOKROM)
+ * ================================================================
+ *
+ * SORUN: arayüzde 1100'den fazla renkli Tailwind sınıfı vardı (text-blue-400 87 kez,
+ * bg-blue-600 46 kez, amber 367, emerald 233...). Hepsini dosya dosya değiştirmek hem
+ * yüzlerce dokunuş hem de kaçırılan her biri tek başına göze batan bir leke demekti.
+ *
+ * ÇÖZÜM: sınıflar değil, PALETİN KENDİSİ değişiyor. Tailwind'in renk jetonları burada
+ * yeniden tanımlanınca `bg-blue-600`, `text-blue-400`, `border-blue-500/30`,
+ * `shadow-amber-600/20` — opaklık ekli olanlar dâhil hepsi gri üretiyor. Tek nokta,
+ * geri alınabilir, kaçak yok.
+ *
+ * KIRMIZI DURUYOR. Tek istisna o: "sil", "hata", "reddedildi" uyarısının siyah-beyaz
+ * karşılığı yok ve oradaki renk süs değil, anlam taşıyor. Geri kalan her şey gri —
+ * siyah-beyaz bir markanın üstünde tek vurgu rengi tutarlı bir sistemdir, on iki
+ * farklı ton değil.
+ *
+ * BASAMAKLAR DOĞRUSAL DEĞİL. Bu kod tabanında 300-400 "koyu zeminde parlak vurgu
+ * metni", 500-700 ise "düğme yüzeyi" olarak kullanılıyor. Bu yüzden 400 açık (0.80),
+ * 500'den sonra birden koyuluyor (0.48): `bg-blue-600 text-white` düğmesinin beyaz
+ * yazısı okunur kalsın diye. 0.42 açıklıkta beyaz metnin kontrastı ~5.8:1, yani
+ * WCAG AA eşiğinin üstünde; düz bir merdivende 3.1:1'de kalırdı ve yazı silikleşirdi.
+ */
+@theme {
+  /* blue */
+  --color-blue-50: oklch(0.985 0 0);
+  --color-blue-100: oklch(0.96 0 0);
+  --color-blue-200: oklch(0.92 0 0);
+  --color-blue-300: oklch(0.86 0 0);
+  --color-blue-400: oklch(0.80 0 0);
+  --color-blue-500: oklch(0.48 0 0);
+  --color-blue-600: oklch(0.42 0 0);
+  --color-blue-700: oklch(0.34 0 0);
+  --color-blue-800: oklch(0.26 0 0);
+  --color-blue-900: oklch(0.20 0 0);
+  --color-blue-950: oklch(0.155 0 0);
+  /* indigo */
+  --color-indigo-50: oklch(0.985 0 0);
+  --color-indigo-100: oklch(0.96 0 0);
+  --color-indigo-200: oklch(0.92 0 0);
+  --color-indigo-300: oklch(0.86 0 0);
+  --color-indigo-400: oklch(0.80 0 0);
+  --color-indigo-500: oklch(0.48 0 0);
+  --color-indigo-600: oklch(0.42 0 0);
+  --color-indigo-700: oklch(0.34 0 0);
+  --color-indigo-800: oklch(0.26 0 0);
+  --color-indigo-900: oklch(0.20 0 0);
+  --color-indigo-950: oklch(0.155 0 0);
+  /* violet */
+  --color-violet-50: oklch(0.985 0 0);
+  --color-violet-100: oklch(0.96 0 0);
+  --color-violet-200: oklch(0.92 0 0);
+  --color-violet-300: oklch(0.86 0 0);
+  --color-violet-400: oklch(0.80 0 0);
+  --color-violet-500: oklch(0.48 0 0);
+  --color-violet-600: oklch(0.42 0 0);
+  --color-violet-700: oklch(0.34 0 0);
+  --color-violet-800: oklch(0.26 0 0);
+  --color-violet-900: oklch(0.20 0 0);
+  --color-violet-950: oklch(0.155 0 0);
+  /* purple */
+  --color-purple-50: oklch(0.985 0 0);
+  --color-purple-100: oklch(0.96 0 0);
+  --color-purple-200: oklch(0.92 0 0);
+  --color-purple-300: oklch(0.86 0 0);
+  --color-purple-400: oklch(0.80 0 0);
+  --color-purple-500: oklch(0.48 0 0);
+  --color-purple-600: oklch(0.42 0 0);
+  --color-purple-700: oklch(0.34 0 0);
+  --color-purple-800: oklch(0.26 0 0);
+  --color-purple-900: oklch(0.20 0 0);
+  --color-purple-950: oklch(0.155 0 0);
+  /* fuchsia */
+  --color-fuchsia-50: oklch(0.985 0 0);
+  --color-fuchsia-100: oklch(0.96 0 0);
+  --color-fuchsia-200: oklch(0.92 0 0);
+  --color-fuchsia-300: oklch(0.86 0 0);
+  --color-fuchsia-400: oklch(0.80 0 0);
+  --color-fuchsia-500: oklch(0.48 0 0);
+  --color-fuchsia-600: oklch(0.42 0 0);
+  --color-fuchsia-700: oklch(0.34 0 0);
+  --color-fuchsia-800: oklch(0.26 0 0);
+  --color-fuchsia-900: oklch(0.20 0 0);
+  --color-fuchsia-950: oklch(0.155 0 0);
+  /* sky */
+  --color-sky-50: oklch(0.985 0 0);
+  --color-sky-100: oklch(0.96 0 0);
+  --color-sky-200: oklch(0.92 0 0);
+  --color-sky-300: oklch(0.86 0 0);
+  --color-sky-400: oklch(0.80 0 0);
+  --color-sky-500: oklch(0.48 0 0);
+  --color-sky-600: oklch(0.42 0 0);
+  --color-sky-700: oklch(0.34 0 0);
+  --color-sky-800: oklch(0.26 0 0);
+  --color-sky-900: oklch(0.20 0 0);
+  --color-sky-950: oklch(0.155 0 0);
+  /* cyan */
+  --color-cyan-50: oklch(0.985 0 0);
+  --color-cyan-100: oklch(0.96 0 0);
+  --color-cyan-200: oklch(0.92 0 0);
+  --color-cyan-300: oklch(0.86 0 0);
+  --color-cyan-400: oklch(0.80 0 0);
+  --color-cyan-500: oklch(0.48 0 0);
+  --color-cyan-600: oklch(0.42 0 0);
+  --color-cyan-700: oklch(0.34 0 0);
+  --color-cyan-800: oklch(0.26 0 0);
+  --color-cyan-900: oklch(0.20 0 0);
+  --color-cyan-950: oklch(0.155 0 0);
+  /* teal */
+  --color-teal-50: oklch(0.985 0 0);
+  --color-teal-100: oklch(0.96 0 0);
+  --color-teal-200: oklch(0.92 0 0);
+  --color-teal-300: oklch(0.86 0 0);
+  --color-teal-400: oklch(0.80 0 0);
+  --color-teal-500: oklch(0.48 0 0);
+  --color-teal-600: oklch(0.42 0 0);
+  --color-teal-700: oklch(0.34 0 0);
+  --color-teal-800: oklch(0.26 0 0);
+  --color-teal-900: oklch(0.20 0 0);
+  --color-teal-950: oklch(0.155 0 0);
+  /* rose */
+  --color-rose-50: oklch(0.985 0 0);
+  --color-rose-100: oklch(0.96 0 0);
+  --color-rose-200: oklch(0.92 0 0);
+  --color-rose-300: oklch(0.86 0 0);
+  --color-rose-400: oklch(0.80 0 0);
+  --color-rose-500: oklch(0.48 0 0);
+  --color-rose-600: oklch(0.42 0 0);
+  --color-rose-700: oklch(0.34 0 0);
+  --color-rose-800: oklch(0.26 0 0);
+  --color-rose-900: oklch(0.20 0 0);
+  --color-rose-950: oklch(0.155 0 0);
+  /* amber */
+  --color-amber-50: oklch(0.985 0 0);
+  --color-amber-100: oklch(0.96 0 0);
+  --color-amber-200: oklch(0.92 0 0);
+  --color-amber-300: oklch(0.86 0 0);
+  --color-amber-400: oklch(0.80 0 0);
+  --color-amber-500: oklch(0.48 0 0);
+  --color-amber-600: oklch(0.42 0 0);
+  --color-amber-700: oklch(0.34 0 0);
+  --color-amber-800: oklch(0.26 0 0);
+  --color-amber-900: oklch(0.20 0 0);
+  --color-amber-950: oklch(0.155 0 0);
+  /* orange */
+  --color-orange-50: oklch(0.985 0 0);
+  --color-orange-100: oklch(0.96 0 0);
+  --color-orange-200: oklch(0.92 0 0);
+  --color-orange-300: oklch(0.86 0 0);
+  --color-orange-400: oklch(0.80 0 0);
+  --color-orange-500: oklch(0.48 0 0);
+  --color-orange-600: oklch(0.42 0 0);
+  --color-orange-700: oklch(0.34 0 0);
+  --color-orange-800: oklch(0.26 0 0);
+  --color-orange-900: oklch(0.20 0 0);
+  --color-orange-950: oklch(0.155 0 0);
+  /* emerald */
+  --color-emerald-50: oklch(0.985 0 0);
+  --color-emerald-100: oklch(0.96 0 0);
+  --color-emerald-200: oklch(0.92 0 0);
+  --color-emerald-300: oklch(0.86 0 0);
+  --color-emerald-400: oklch(0.80 0 0);
+  --color-emerald-500: oklch(0.48 0 0);
+  --color-emerald-600: oklch(0.42 0 0);
+  --color-emerald-700: oklch(0.34 0 0);
+  --color-emerald-800: oklch(0.26 0 0);
+  --color-emerald-900: oklch(0.20 0 0);
+  --color-emerald-950: oklch(0.155 0 0);
+}
+
 :root {
-  /* Renkler (oklch) */
-  --background: oklch(0.13 0.005 260);
-  --foreground: oklch(0.97 0.002 260);
-  --card: oklch(0.17 0.006 260);
-  --card-foreground: oklch(0.97 0.002 260);
-  --popover: oklch(0.17 0.006 260);
-  --primary: oklch(0.97 0.002 260);
-  --primary-foreground: oklch(0.14 0.005 260);
-  --secondary: oklch(0.22 0.006 260);
-  --secondary-foreground: oklch(0.97 0.002 260);
-  --muted: oklch(0.22 0.006 260);
-  --muted-foreground: oklch(0.62 0.008 260);
-  --accent: oklch(0.24 0.008 260);
-  --border: oklch(0.28 0.007 260);
-  --input: oklch(0.28 0.007 260);
-  --ring: oklch(0.55 0.01 260);
+  /*
+   * RENKLER — C4E SİYAH & BEYAZ
+   *
+   * Her değerin KROMASI 0. Daha önce hepsi `oklch(L 0.005..0.01 260)` idi: çok az ama
+   * sıfır olmayan bir mavi. Tek başına fark edilmiyor, ama arayüzün tamamına yayılınca
+   * zemin "siyah" değil "lacivert" okunuyordu. Markanın kendisi (site simgesi) düz
+   * siyah-beyaz; tema de öyle.
+   *
+   * Açıklık basamakları korundu — kontrast ilişkileri zaten ölçülmüştü, değişen yalnızca
+   * renk tonu. `--destructive` kırmızı kalıyor: "sil" eyleminin siyah-beyaz bir karşılığı
+   * yok ve renk burada süs değil, uyarı taşıyor.
+   */
+  --background: oklch(0.13 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.17 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.17 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.14 0 0);
+  --secondary: oklch(0.22 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.62 0 0);
+  --accent: oklch(0.24 0 0);
+  --border: oklch(0.28 0 0);
+  --input: oklch(0.28 0 0);
+  --ring: oklch(0.62 0 0);
   --destructive: oklch(0.6 0.21 25);
-  --destructive-foreground: oklch(0.98 0.002 260);
-  --accent-foreground: oklch(0.97 0.002 260);
-  --popover-foreground: oklch(0.97 0.002 260);
-  --code: oklch(0.72 0.16 150);
+  --destructive-foreground: oklch(0.98 0 0);
+  --accent-foreground: oklch(0.97 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  /* Kod rengi de nötr: yeşil kod metni siyah-beyaz bir arayüzde tek renkli leke olurdu.
+     Okunurluk açıklıkla veriliyor (0.86), renkle değil. */
+  --code: oklch(0.86 0 0);
 
   /* Efektler / Aksanlar */
   --grid-line: oklch(1 0 0 / 5%);
@@ -117,13 +302,22 @@
    * değiştirir; geniş ve seyreltik radial havuzlar ise sabit kalır (background-attachment:
    * fixed) ve metin kontrastını ölçülebilir biçimde bozmaz.
    */
+  /*
+   * UYGULAMA ZEMİNİ — RENKSİZ.
+   *
+   * Burada daha önce üç renkli ışık havuzu vardı (sol üstte indigo, sağ üstte camgöbeği,
+   * altta menekşe). Derinlik veriyordu ama rengi de o veriyordu: arayüzün "yapay zekâ
+   * işi" görünmesinin tek en büyük sebebi buydu.
+   *
+   * Yerine tek bir NÖTR vinyet geçti: tepeden gelen çok hafif bir beyaz aydınlanma.
+   * Derinlik duygusu kalıyor, renk gidiyor. Opaklık %4: bu değerin üstünde zemin gri
+   * bir banda dönüşüyor ve kartların kenarı kayboluyor.
+   */
   --app-gradient:
-    radial-gradient(1200px 780px at 6% 2%, oklch(0.58 0.19 272 / 46%), transparent 58%),
-    radial-gradient(1000px 640px at 98% 6%, oklch(0.60 0.16 208 / 34%), transparent 55%),
-    radial-gradient(1200px 820px at 62% 100%, oklch(0.54 0.18 314 / 32%), transparent 58%);
+    radial-gradient(1400px 900px at 50% -10%, oklch(1 0 0 / 4%), transparent 62%);
 
   /* Eski ad korunuyor: .theme-glow-bg gibi yardımcılar ve Tema Stüdyosu bunu kullanıyor. */
-  --glow: radial-gradient(60% 60% at 50% 0%, oklch(0.6 0.01 260 / 12%), transparent 70%);
+  --glow: radial-gradient(60% 60% at 50% 0%, oklch(1 0 0 / 7%), transparent 70%);
 
   /*
    * Marka gradyanı: birincil eylemler, aktif sekme ve logo.
@@ -133,9 +327,22 @@
    * Bu değerlerle ölçüm 4.5'in üstüne çıkıyor. Daha açık bir mor istenirse metnin koyuya
    * çevrilmesi gerekir, aksi hâlde düğme yazısı okunaksızlaşır.
    */
-  --brand-gradient: linear-gradient(135deg, oklch(0.55 0.19 268) 0%, oklch(0.52 0.21 302) 100%);
-  --brand-gradient-hover: linear-gradient(135deg, oklch(0.61 0.19 268) 0%, oklch(0.58 0.21 302) 100%);
-  --brand: oklch(0.56 0.20 282);
+  /*
+   * MARKA YÜZEYİ — artık gradyan değil, düz.
+   *
+   * Birincil eylem (gönder, kaydet, başvur) siyah zeminde BEYAZ bir düğme. Mor-indigo
+   * gradyan burada duruyordu; siyah-beyaz bir temada tek renkli leke olarak kalırdı.
+   * Düğmenin öne çıkması artık renkle değil, zeminle tam ters açıklıkla sağlanıyor —
+   * kontrast oranı 16:1 civarı, yani ölçülebilir biçimde daha okunur.
+   *
+   * Adlar korunuyor (`--brand-gradient`): bunları kullanan `.brand-gradient`,
+   * `.c4e-btn` ve Tema Stüdyosu değişmeden çalışsın diye.
+   */
+  --brand-gradient: linear-gradient(0deg, oklch(0.97 0 0) 0%, oklch(0.97 0 0) 100%);
+  --brand-gradient-hover: linear-gradient(0deg, oklch(1 0 0) 0%, oklch(1 0 0) 100%);
+  --brand: oklch(0.97 0 0);
+  /* Marka yüzeyinin ÜSTÜNDEKİ metin: beyaz zeminde siyah olmalı. */
+  --brand-foreground: oklch(0.14 0 0);
 
   /* Kart yüzeylerine yukarıdan gelen çok hafif bir ışık; kartlar zeminden ayrışsın diye. */
   --surface-sheen: linear-gradient(180deg, oklch(1 0 0 / 3.5%) 0%, transparent 42%);
@@ -252,6 +459,19 @@
   }
 }
 
+/*
+ * Emoji simgesi (kategori şeridi, hata bildirimi ve şikâyet seçicileri).
+ *
+ * Kullanıcı kendi kategorisine istediği emojiyi koyabiliyor ve emoji doğası gereği
+ * renkli. Tek renkli arayüzde bir avuç renkli emoji en göze batan şey oluyordu;
+ * `grayscale` onları temanın griliğine çekiyor. Simge KALDIRILMIYOR — anlamı taşımaya
+ * devam ediyor, yalnızca rengi gidiyor. Hafif bir parlaklık artışı, griye düşen koyu
+ * emojilerin siyah zeminde kaybolmasını engelliyor.
+ */
+.c4e-glyph {
+  filter: grayscale(1) brightness(1.45) contrast(0.95);
+}
+
 /* Yatay kaydırma çubuklarını gizler (sekme/etiket şeritleri için). */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -284,23 +504,23 @@
 
 /* High-Contrast Readability Enhancements */
 .text-zinc-600 {
-  color: oklch(0.66 0.008 260) !important;
+  color: oklch(0.66 0 0) !important;
 }
 
 .text-zinc-500 {
-  color: oklch(0.72 0.008 260) !important;
+  color: oklch(0.72 0 0) !important;
 }
 
 .text-zinc-400 {
-  color: oklch(0.82 0.006 260) !important;
+  color: oklch(0.82 0 0) !important;
 }
 
 .text-zinc-300 {
-  color: oklch(0.90 0.004 260) !important;
+  color: oklch(0.90 0 0) !important;
 }
 
 .text-zinc-200, .text-zinc-100 {
-  color: oklch(0.97 0.002 260) !important;
+  color: oklch(0.97 0 0) !important;
 }
 
 /* Custom Scrollbars */
@@ -389,7 +609,13 @@
  */
 .brand-gradient {
   background-image: var(--c4e-accent-image, var(--brand-gradient));
-  color: var(--c4e-on-accent, #fff);
+  /*
+   * Yedek değer #fff İDİ. Marka yüzeyi mor bir gradyanken doğruydu; artık beyaz
+   * olduğu için beyaz metin düğmeyi boş bir dikdörtgene çevirirdi. Yedek artık
+   * `--brand-foreground` (koyu). Kullanıcı teması etkinse `--c4e-on-accent` yine
+   * kazanıyor — Tema Stüdyosu kendi zıt rengini zaten hesaplıyor.
+   */
+  color: var(--c4e-on-accent, var(--brand-foreground));
 }
 
 .brand-gradient:hover:not(:disabled) {
@@ -584,17 +810,20 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
   --au-line:         rgba(255, 255, 255, 0.08);
   --au-line-soft:    rgba(255, 255, 255, 0.05);
 
-  --au-text:  #e8e8f0;
-  --au-dim:   #a9a9bd;
-  --au-faint: #8b8ba3;
+  /* Nötr gri basamaklar. Eskiden hepsinin içinde mavi vardı (#e8e8f0, #a9a9bd, #8b8ba3);
+     metnin tamamı bu yüzden hafif soğuk okunuyordu. */
+  --au-text:  #ededed;
+  --au-dim:   #adadad;
+  --au-faint: #8d8d8d;
 
   /* Yarıçap ölçeği. Aurora yuvarlak: panel 20, kart 16, kontrol 12, rozet 999. */
   --au-r-panel: 20px;
   --au-r-card:  16px;
   --au-r-ctrl:  12px;
 
-  --au-accent: linear-gradient(100deg, #6366f1, #a855f7);
-  --au-accent-soft: linear-gradient(100deg, rgba(99,102,241,.26), rgba(168,85,247,.12));
+  /* Aksan da düz beyaz: indigo→mor geçişi buradaydı. */
+  --au-accent: linear-gradient(0deg, #f5f5f5, #f5f5f5);
+  --au-accent-soft: linear-gradient(0deg, rgba(255,255,255,.12), rgba(255,255,255,.06));
 
   /*
    * HAREKET ÖLÇEĞİ.
@@ -624,14 +853,13 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
    * akıyor. Kaymış olsalardı her kaydırmada renk değişir ve okuma zorlaşırdı.
    */
   body {
-    background-color: #0a0a14;
+    /* Taban #0a0a14 (lacivert siyah) idi; artık gerçek nötr siyah. */
+    background-color: #0a0a0a;
     background-image:
-      radial-gradient(760px 420px at 12% 6%,  rgba(99, 102, 241, 0.26), transparent 70%),
-      radial-gradient(680px 460px at 88% 92%, rgba(217, 70, 239, 0.18), transparent 70%),
-      radial-gradient(560px 380px at 60% 45%, rgba(56, 189, 248, 0.11), transparent 70%);
+      radial-gradient(1400px 900px at 50% -10%, rgba(255, 255, 255, 0.045), transparent 62%);
     background-attachment: fixed;
     background-repeat: no-repeat;
-    background-size: 100% 100%, 100% 100%, 100% 100%;
+    background-size: 100% 100%;
     color: var(--au-text);
   }
 
@@ -648,7 +876,7 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
   }
   *::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.22); background-clip: content-box; }
 
-  ::selection { background: rgba(168, 85, 247, .38); color: #fff; }
+  ::selection { background: rgba(255, 255, 255, .22); color: #fff; }
 }
 
 @layer components {
@@ -713,14 +941,15 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
      gradyan düğme olursa hiçbiri "birincil" okunmaz. */
   .c4e-btn {
     background: var(--au-accent);
-    color: #fff;
+    /* Aynı sebep: aksan beyaza döndü, metin koyu olmak zorunda. */
+    color: var(--c4e-on-accent, var(--brand-foreground));
     border: 0;
     border-radius: 14px;
     font-weight: 700;
-    box-shadow: 0 12px 28px -10px rgba(147, 51, 234, 0.85);
+    box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.9);
     transition: transform var(--au-fast) var(--au-ease), box-shadow var(--au-fast) var(--au-ease), filter var(--au-fast) var(--au-ease);
   }
-  .c4e-btn:hover { filter: brightness(1.08); box-shadow: 0 14px 32px -10px rgba(147, 51, 234, 1); }
+  .c4e-btn:hover { filter: brightness(1.06); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 1); }
   .c4e-btn:active { transform: translateY(1px); }
   .c4e-btn:disabled { opacity: .5; box-shadow: none; filter: none; }
 
@@ -741,7 +970,7 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
   .c4e-pill:active { transform: scale(0.96); }
   .c4e-pill-on {
     background: #fff;
-    color: #0a0a14;
+    color: #0a0a0a;
     font-weight: 700;
   }
 
@@ -767,7 +996,8 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
   /* Harf avatarı / marka işareti. */
   .c4e-mono-av {
     background: var(--au-accent);
-    color: #fff;
+    /* Aksan beyaza döndüğü için harf de koyu olmak zorunda (eskiden #fff idi). */
+    color: var(--c4e-on-accent, var(--brand-foreground));
     font-weight: 800;
     display: grid;
     place-items: center;
@@ -930,7 +1160,7 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
    * kartla aynı yüzeyi kullansaydı "açıldı mı" belli olmazdı.
    */
   .c4e-sheet {
-    background: rgba(22, 22, 34, 0.86);
+    background: rgba(22, 22, 22, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 24px;
     backdrop-filter: blur(26px) saturate(150%);
@@ -949,7 +1179,7 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
     position: sticky;
     top: 0;
     z-index: 20;
-    background: rgba(10, 10, 20, 0.82);
+    background: rgba(10, 10, 10, 0.85);
     backdrop-filter: blur(20px) saturate(140%);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     border-bottom: 1px solid var(--au-line);
@@ -1054,7 +1284,7 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
     font-size: 13px;
     line-height: 1.7;
   }
-  .c4e-note-info   { background: rgba(99, 102, 241, .09); border-color: rgba(129, 140, 248, .3);  color: #c7d2fe; }
+  .c4e-note-info   { background: rgba(255,255,255, .06); border-color: rgba(255,255,255, .18);  color: #e4e4e4; }
   .c4e-note-warn   { background: rgba(245, 158, 11, .09); border-color: rgba(245, 158, 11, .3);   color: #fde68a; }
   .c4e-note-danger { background: rgba(244, 63, 94, .09);  border-color: rgba(244, 63, 94, .32);   color: #fecdd3; }
   .c4e-note-ok     { background: rgba(16, 185, 129, .09); border-color: rgba(16, 185, 129, .3);   color: #a7f3d0; }
@@ -1072,9 +1302,9 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
    */
   .c4e-banner-fallback {
     background:
-      radial-gradient(900px 300px at 15% 0%, rgba(99, 102, 241, 0.55), transparent 70%),
-      radial-gradient(700px 320px at 85% 100%, rgba(217, 70, 239, 0.42), transparent 70%),
-      linear-gradient(120deg, #1a1a35, #141427);
+      radial-gradient(900px 300px at 15% 0%, rgba(255, 255, 255, 0.10), transparent 70%),
+      radial-gradient(700px 320px at 85% 100%, rgba(255, 255, 255, 0.07), transparent 70%),
+      linear-gradient(120deg, #1b1b1b, #121212);
   }
 
   /*
@@ -1087,8 +1317,8 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
    */
   .c4e-auth-glow {
     background:
-      radial-gradient(closest-side, rgba(99, 102, 241, 0.30), transparent 72%),
-      radial-gradient(closest-side at 70% 60%, rgba(217, 70, 239, 0.22), transparent 72%);
+      radial-gradient(closest-side, rgba(255, 255, 255, 0.075), transparent 72%),
+      radial-gradient(closest-side at 70% 60%, rgba(255, 255, 255, 0.05), transparent 72%);
     animation: c4e-auth-drift 18s ease-in-out infinite alternate;
   }
 
@@ -1097,11 +1327,14 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
     to   { transform: translate(-48%, 26px) scale(1.07); opacity: 1; }
   }
 
+  /*
+   * Marka yazısı artık DÜZ. Mavi→mor gradyanla boyanıyordu; siyah-beyaz bir temada
+   * sayfadaki tek renkli öğe oydu. Gradyan kırpması ayrıca `color: transparent`
+   * gerektiriyor — destek yoksa ya da yüksek kontrast kipinde yazı tamamen
+   * görünmez oluyordu. Düz renk o riski de kapatıyor.
+   */
   .c4e-gradient-text {
-    background: linear-gradient(100deg, #93c5fd, #a5b4fc 48%, #d8b4fe);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--foreground);
   }
 }
 
@@ -1144,11 +1377,11 @@ html[data-c4e-theme="on"][data-c4e-scope="app"] .nav-active {
   .c4e-topbar,
   .content-column,
   .app-rail {
-    background: #14141f;
+    background: #141414;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .c4e-topbar { background: #0f0f1a; }
+  .c4e-topbar { background: #0f0f0f; }
 }
 
 /*

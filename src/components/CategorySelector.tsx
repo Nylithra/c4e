@@ -193,7 +193,7 @@ export const CategorySelector: React.FC<CategorySelectorProps> = ({
                     }`}
                   >
                     <div className="flex items-center gap-2 truncate">
-                      <span>{cat.icon || '🏷️'}</span>
+                      {cat.icon && <span className="c4e-glyph">{cat.icon}</span>}
                       <span className="truncate">{cat.name}</span>
                     </div>
                     {isSelected && <Check className="w-3.5 h-3.5 flex-shrink-0" />}

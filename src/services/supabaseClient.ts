@@ -1685,7 +1685,17 @@ export async function fetchJobListingsFromSupabase(): Promise<JobListing[]> {
                   job_title: target.title || appItem.job_title || 'İlan',
                   applicant_user_id: appItem.applicant_id || `usr_${appItem.applicant_username}`,
                   applicant_username: appItem.applicant_username,
-                  applicant_display_name: appItem.name || appItem.applicant_username,
+                  /*
+                   * Görünen ad artık ÖNCE profilden gelen `applicant_display_name`.
+                   * Eskiden doğrudan `appItem.name` okunuyordu — o, başvuru formundaki
+                   * "Ad" alanı; profil adıyla aynı olmak zorunda değil ve o sütun hiç
+                   * yazılmadığı için liste her zaman form adını gösteriyordu.
+                   */
+                  applicant_display_name:
+                    appItem.applicant_display_name || appItem.name || appItem.applicant_username,
+                  /* Avatar sütunu okunuyor: önceden hiç taşınmıyordu, bu yüzden
+                     başvuranlar penceresinde herkes aynı stok fotoğrafla görünüyordu. */
+                  applicant_avatar: appItem.applicant_avatar,
                   name: appItem.name,
                   age: Number(appItem.age) || 20,
                   experience: appItem.experience || '',
@@ -1708,8 +1718,12 @@ export async function fetchJobListingsFromSupabase(): Promise<JobListing[]> {
                   Number(target.applications_count) || 0,
                   existingApps.length
                 );
-                if (!target.applied_by?.includes(appItem.applicant_username)) {
-                  target.applied_by = [...(target.applied_by || []), appItem.applicant_username];
+                /* Karşılaştırma küçük harfe indirildi: liste "Nylithra", oturum
+                   "nylithra" olduğunda aynı kişi iki kez ekleniyordu. */
+                const applicantLower = (appItem.applicant_username || '').toLowerCase();
+                const appliedLower = (target.applied_by || []).map((u) => (u || '').toLowerCase());
+                if (applicantLower && !appliedLower.includes(applicantLower)) {
+                  target.applied_by = [...(target.applied_by || []), applicantLower];
                 }
               }
             }
@@ -1853,6 +1867,24 @@ export function subscribeToJobListings(onUpdate: (listings: JobListing[]) => voi
   };
 }
 
+/**
+ * Oturumdaki kullanıcının Supabase `auth.uid()` değeri; oturum yoksa null.
+ *
+ * `job_listings.author_id` gibi sahiplik sütunları bunu bekliyor. Satır politikaları önce
+ * `author_id::text = auth.uid()::text` koşuluna bakıyor: alan boşsa her kontrol kullanıcı
+ * adı yedeğine düşüyor, o da kullanıcı adı değiştiğinde sahipliği kaybettiriyor.
+ */
+export async function getCurrentAuthUserId(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data } = await client.auth.getSession();
+    return data.session?.user?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function createJobListing(listing: JobListing): Promise<void> {
   const current = loadStoredJobListings();
   const updated = [listing, ...current.filter((j) => j.id !== listing.id)];
@@ -1873,6 +1905,22 @@ export async function createJobListing(listing: JobListing): Promise<void> {
     } catch {}
   }
 
+  /*
+   * İLAN YÜKÜ — OLMAYAN SÜTUNLAR KALDIRILDI.
+   *
+   * Burada `author_username`, `author_name` ve `author_avatar` gönderiliyordu. BU ÜÇ SÜTUN
+   * `public.job_listings` TABLOSUNDA YOK: yazar bilgisi tek bir `author JSONB` sütununda
+   * duruyor. PostgREST her biri için ayrı ayrı PGRST204 ("Could not find the ... column")
+   * döndürüyordu ve `resilientSupabaseUpsert` sütunu atıp yeniden deniyordu — yani her ilan
+   * oluşturma DÖRT istek harcıyor ve `maxRetries` sınırına (4) tam dayanıyordu. Hatalardan
+   * biri farklı sırada gelse ya da dördüncü denemede başka bir sorun çıksa ilan hiç
+   * kaydedilmiyor, kullanıcıya da yalnızca konsola düşen bir uyarı kalıyordu: ilan
+   * ekranda görünüyor ama yenilemede kayboluyordu.
+   *
+   * `author_id` ise tam tersi: sütun VAR ama hiç yazılmıyordu. Silme politikası önce
+   * `author_id = auth.uid()` koşuluna bakıyor; alan boş olduğu için her silme kullanıcı
+   * adı yedeğine düşüyordu. Artık doğru değerle yazılıyor.
+   */
   const payload: Record<string, any> = {
     id: listing.id,
     type: listing.type,
@@ -1880,9 +1928,7 @@ export async function createJobListing(listing: JobListing): Promise<void> {
     description: sanitizeText(listing.description),
     quota: listing.quota,
     author: listing.author,
-    author_username: listing.author?.username,
-    author_name: listing.author?.display_name,
-    author_avatar: listing.author?.avatar_url,
+    author_id: (await getCurrentAuthUserId()) || null,
     status: listing.status || 'active',
     created_at: listing.created_at || new Date().toISOString(),
     applications: listing.applications || [],
@@ -2019,7 +2065,20 @@ export async function submitJobApplication(
 
   const cleanApp: JobApplication = {
     ...application,
-    id: application.id || `app_${jobId}_${cleanApplicant}`,
+    /*
+     * KİMLİK HER ZAMAN BELİRLENİMCİ.
+     *
+     * Burada `application.id || ...` yazıyordu ve arayüz her zaman rastgele bir kimlik
+     * ("app_<zaman>_<rastgele>") gönderdiği için yedek değer HİÇ kullanılmıyordu. Sonuç:
+     * aynı kişi aynı ilana iki kez başvurduğunda veritabanında iki AYRI satır doğuyordu
+     * — birincil anahtar çakışmadığı için veritabanı da engelleyemiyordu. Tek koruma
+     * istemcinin yerel listesiydi; o liste temizlenince (başka cihaz, gizli pencere)
+     * koruma da yok oluyordu.
+     *
+     * `app_<ilan>_<kullanıcı>` biçimiyle ikinci başvuru 23505 ile reddediliyor: tekillik
+     * artık arayüzün hafızasında değil, veritabanının kendisinde.
+     */
+    id: `app_${jobId}_${cleanApplicant}`,
     name: sanitizeText(application.name),
     experience: sanitizeText(application.experience),
     languages: sanitizeText(application.languages),
@@ -2027,8 +2086,24 @@ export async function submitJobApplication(
   };
 
   const updatedApps = [...(targetJob.applications || []), cleanApp];
+  /*
+   * `applied_by` SADECE kullanıcı adı taşır.
+   *
+   * Eskiden listeye hem `applicant_user_id` hem `applicant_username` giriyordu. İki sorun:
+   *  1. `applicant_user_id` tanımsız olabiliyor ve diziye `undefined` sızıyordu (JSON'da
+   *     `null`), sonra "başvurdu mu?" kontrolleri bu boş girdiye takılıyordu.
+   *  2. Veritabanı tetikleyicisi (`apply_own_membership`) listeden yalnızca ÇAĞIRANIN
+   *     kullanıcı adını kabul ediyor; kullanıcı kimliği zaten eleniyordu. Yani istemcinin
+   *     yerel kopyası ile sunucudaki satır birbirini tutmuyordu.
+   *
+   * Karşılaştırmalar her yerde küçük harfle yapıldığı için giren değer de küçük harf.
+   */
   const appliedBy = Array.from(
-    new Set([...(targetJob.applied_by || []), application.applicant_user_id, application.applicant_username])
+    new Set(
+      [...(targetJob.applied_by || []), application.applicant_username]
+        .filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+        .map((u) => u.toLowerCase().trim())
+    )
   );
 
   const updatedJob: JobListing = {
@@ -2135,18 +2210,37 @@ export async function submitJobApplication(
 
   if (client) {
     try {
-      await client.from('job_applications').insert({
+      /*
+       * EKSİK ALANLAR EKLENDİ.
+       *
+       * `applicant_display_name`, `applicant_avatar`, `job_title` ve `status` sütunları
+       * tabloda VAR ama buraya hiç yazılmıyordu. Sonucu ilan sahibi görüyordu: başvuru
+       * listesinde herkesin avatarı aynı stok fotoğraftı ve görünen ad yerine form
+       * alanındaki "ad" yazıyordu, çünkü okunacak veri hiç kaydedilmemişti.
+       *
+       * Hata da yutuluyordu: supabase-js fırlatmaz, `{ error }` döndürür — alttaki
+       * try/catch bu yüzden hiçbir zaman devreye girmiyordu. 23505 (aynı başvuru zaten
+       * var) beklenen durum, gerisi gerçekten yazılması gereken bir uyarı.
+       */
+      const { error: appInsertErr } = await client.from('job_applications').insert({
         id: cleanApp.id,
         job_id: cleanApp.job_id,
+        job_title: targetJob.title || cleanApp.job_title,
         applicant_id: cleanApp.applicant_user_id,
         applicant_username: cleanApp.applicant_username,
+        applicant_display_name: cleanApp.applicant_display_name || cleanApp.name,
+        applicant_avatar: cleanApp.applicant_avatar,
         name: cleanApp.name,
         age: cleanApp.age,
         experience: cleanApp.experience,
         languages: cleanApp.languages,
         description: cleanApp.description,
+        status: cleanApp.status || 'pending',
         created_at: cleanApp.created_at
       });
+      if (appInsertErr && appInsertErr.code !== '23505') {
+        console.warn('Başvuru satırı yazılamadı:', appInsertErr.message);
+      }
 
       // Direct update on job_listings row
       const { error: updateErr } = await client
@@ -2437,6 +2531,64 @@ export async function fetchNotificationsFromSupabase(currentUsername: string): P
   return local;
 }
 
+/**
+ * Bir gönderi etkileşimi için gönderi sahibine bildirim gönderir.
+ *
+ * NEDEN VAR
+ * ---------
+ * Daha önce `sendNotificationService` TÜM uygulamada tek bir yerden çağrılıyordu: iş ilanı
+ * başvurusu. Beğeni ve repost hiç bildirim üretmiyordu; yorum ise bildirim üretiyor ama
+ * `recipient_id` ALANI OLMADAN üretiyordu. Alıcısı olmayan bildirim yalnızca yerel duruma
+ * ekleniyordu — yani yoruma yanıt olarak bildirimi gönderi sahibi değil, YORUMU YAZAN
+ * kişi alıyordu ("gönderinize yorum yaptı" yazısını kendi ekranında görüyordu). Bu işlev
+ * o üç yolu da tek bir doğru yola bağlıyor.
+ *
+ * KİMLİK NEDEN BELİRLENİMCİ (deterministic)
+ * -----------------------------------------
+ * Beğeni geri alınıp yeniden verilebilir. Kimlik `Date.now()` olsaydı her beğenide yeni bir
+ * satır ve yeni bir telefon bildirimi doğardı. `notif_like_<gönderi>_<kullanıcı>` biçimi
+ * tekrar beğeniyi aynı satıra yazıyor (`upsert`, onConflict: id), yani en fazla bir kez
+ * haber veriliyor. Yorumda kimliğe yorumun kendi kimliği giriyor: iki ayrı yorum iki ayrı
+ * bildirimdir.
+ *
+ * `recipientUsername` kendi kullanıcı adınla aynıysa hiçbir şey yapılmaz: kendi gönderini
+ * beğenmek bildirim üretmemeli.
+ */
+export async function notifyPostInteraction(params: {
+  kind: 'like' | 'comment' | 'repost';
+  postId: string;
+  recipientUsername: string;
+  actor: { username: string; display_name?: string; avatar_url?: string };
+  /** Yorum için: aynı gönderiye atılan her yorumun ayrı bildirim olması gerekiyor. */
+  dedupeKey?: string;
+  content: string;
+}): Promise<void> {
+  const recipient = (params.recipientUsername || '').toLowerCase().trim();
+  const actorName = (params.actor?.username || '').toLowerCase().trim();
+  if (!recipient || !actorName) return;
+  if (recipient === actorName) return;
+  if (!params.postId) return;
+
+  const suffix = params.dedupeKey ? `_${params.dedupeKey}` : '';
+  const notification: NotificationItem = {
+    id: `notif_${params.kind}_${params.postId}_${actorName}${suffix}`,
+    type: params.kind,
+    recipient_id: recipient,
+    actor: {
+      username: params.actor.username,
+      display_name: params.actor.display_name || params.actor.username,
+      avatar_url: params.actor.avatar_url
+    },
+    content: params.content,
+    time_ago: 'Az önce',
+    is_read: false,
+    target_id: params.postId,
+    created_at: new Date().toISOString()
+  };
+
+  await sendNotificationService(notification);
+}
+
 export async function sendNotificationService(notification: NotificationItem): Promise<void> {
   const recipient = (notification.recipient_id || '').toLowerCase().trim();
   if (!recipient) return;
@@ -2468,9 +2620,18 @@ export async function sendNotificationService(notification: NotificationItem): P
       }
     });
 
-    // 3. Insert into Supabase notifications table (upsert avoids duplicate key errors)
+    /*
+     * 3. Kalıcı satır.
+     *
+     * DİKKAT: supabase-js veritabanı hatasında FIRLATMAZ, `{ error }` DÖNDÜRÜR. Buradaki
+     * try/catch bu yüzden yıllardır hiçbir şey yakalamıyordu: RLS bir eklemeyi reddetse
+     * bile kod sessizce başarılı sayıyordu. Hata artık dönüş değerinden okunuyor.
+     *
+     * `upsert` + onConflict: id, aynı etkileşimin (beğen → geri al → yeniden beğen)
+     * ikinci kez satır açmasını engelliyor.
+     */
     try {
-      await client.from('notifications').upsert({
+      const { error } = await client.from('notifications').insert({
         id: notification.id,
         recipient_id: recipient,
         type: notification.type,
@@ -2479,7 +2640,20 @@ export async function sendNotificationService(notification: NotificationItem): P
         is_read: Boolean(notification.is_read),
         target_id: notification.target_id || null,
         created_at: notification.created_at || new Date().toISOString()
-      }, { onConflict: 'id' });
+      });
+      /*
+       * 23505 = yinelenen birincil anahtar. BEKLENEN bir durum, hata değil: kimlikler
+       * belirlenimci, yani aynı etkileşim ikinci kez denendiğinde (beğeniyi geri alıp
+       * yeniden vermek gibi) satır zaten vardır ve kimseye ikinci kez haber verilmemelidir.
+       *
+       * Burada bilerek `upsert` KULLANILMIYOR. Upsert çakışmada UPDATE'e düşer, oysa
+       * `notifications` tablosunun UPDATE politikası yalnızca ALICIYA açık — bildirimi
+       * yazan kişi alıcı olmadığı için çakışan her upsert politika hatasına dönerdi.
+       * Düz `insert` + 23505'i yok saymak hem doğru hem sessiz.
+       */
+      if (error && error.code !== '23505') {
+        console.warn('Supabase bildirim satırı yazılamadı:', error.message);
+      }
     } catch (err) {
       console.warn('Supabase notification insert error:', err);
     }
@@ -4678,8 +4852,20 @@ export async function reportSystemErrorInSupabase(
     created_at: fullReport.created_at
   };
 
+  /*
+   * GERÇEK SONUCU DÖNDÜR.
+   *
+   * Burada `success: true` SABİT yazılıydı. `resilientSupabaseUpsert` yazmanın başarısız
+   * olduğunu düzgünce bildiriyordu ama o bilgi burada atılıyordu; çağıran taraf da sonucu
+   * hiç okumadığı için kullanıcı her durumda "Hata Bildirimi İletildi!" ekranını görüyordu.
+   * Yani bildirim admin paneline hiç ulaşmasa bile iletildi deniyordu.
+   *
+   * Kayıt yerel önbelleğe HER HÂLÜKÂRDA yazıldı (yukarıda), o yüzden `success: false`
+   * "kayıp" demek değil: "sunucuya ulaşmadı" demek. Arayüz bu ikisini ayırt edip
+   * kullanıcıya doğrusunu söyleyebilsin diye ayrım burada korunuyor.
+   */
   const result = await resilientSupabaseUpsert('system_error_reports', payload);
-  return { success: true, id, error: result.error };
+  return { success: result.success, id, error: result.error };
 }
 
 export async function getSystemErrorReportsFromSupabase(): Promise<SystemErrorReport[]> {
@@ -4903,8 +5089,13 @@ export async function reportPostInSupabase(
     created_at: fullReport.created_at
   };
 
+  /*
+   * `success: true` burada da SABİT yazılıydı — `reportSystemErrorInSupabase` ile birebir
+   * aynı hata. Şikâyet moderasyon tablosuna hiç ulaşmasa bile kullanıcıya "iletildi"
+   * deniyordu. Gerçek sonuç dönüyor; yerel kopya yine her hâlükârda saklanıyor.
+   */
   const result = await resilientSupabaseUpsert('post_reports', payload);
-  return { success: true, id, error: result.error };
+  return { success: result.success, id, error: result.error };
 }
 
 export async function getPostReportsFromSupabase(): Promise<PostReport[]> {

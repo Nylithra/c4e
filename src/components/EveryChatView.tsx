@@ -288,7 +288,7 @@ export const EveryChatView: React.FC<EveryChatViewProps> = ({ user, language }) 
       )}
 
       {/* Input Area */}
-      <div className="p-4 border-t border-white/[0.07] bg-[#0a0a14]/90 backdrop-blur-md">
+      <div className="p-4 border-t border-white/[0.07] bg-[#0a0a0a]/90 backdrop-blur-md">
         <form
           onSubmit={(e) => {
             e.preventDefault();

@@ -24,6 +24,8 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  /* Gönderim sunucuya ulaşmazsa sebebi burada; eskiden yalnızca konsola yazılıyordu. */
+  const [failureText, setFailureText] = useState<string | null>(null);
 
   if (!isOpen || !post) return null;
 
@@ -46,12 +48,13 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setFailureText(null);
     try {
       const selectedItem = reportReasons.find((r) => r.id === reason);
       const reasonLabel = language === 'tr' ? (selectedItem?.label_tr || 'İhlal') : (selectedItem?.label_en || 'Violation');
 
       const snippetText = getSnippetCode();
-      await reportPostInSupabase({
+      const result = await reportPostInSupabase({
         post_id: post.id,
         post_author_username: post.author.username,
         post_content: post.content || (snippetText ? `[Kod Paylaşımı: ${snippetText.substring(0, 80)}]` : '[Gönderi İçeriği]'),
@@ -62,6 +65,16 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
         details: details.trim()
       });
 
+      /* Sonuç artık okunuyor: başarısızsa "iletildi" demiyoruz. */
+      if (!result.success) {
+        setFailureText(
+          language === 'tr'
+            ? `Şikâyet sunucuya ulaşmadı${result.error ? ` (${result.error})` : ''}. Kayıt cihazında tutuldu; bağlantı döndüğünde tekrar deneyin.`
+            : `The report did not reach the server${result.error ? ` (${result.error})` : ''}. It was kept on this device; try again when you are back online.`
+        );
+        return;
+      }
+
       setIsSuccess(true);
       if (onSuccess) onSuccess();
       setTimeout(() => {
@@ -70,6 +83,11 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
       }, 2000);
     } catch (err) {
       console.error('Gönderi bildirimi kaydedilirken hata:', err);
+      setFailureText(
+        language === 'tr'
+          ? `Şikâyet gönderilemedi: ${err instanceof Error ? err.message : String(err)}`
+          : `Could not send the report: ${err instanceof Error ? err.message : String(err)}`
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -127,6 +145,18 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            {/* Gönderim başarısızsa sebebi burada duruyor; pencere kapanmıyor ki
+                kullanıcı seçimini kaybetmeden tekrar deneyebilsin. */}
+            {failureText && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-xs leading-relaxed text-red-200"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-400" />
+                <span className="user-text">{failureText}</span>
+              </div>
+            )}
+
             {/* Reason Selection */}
             <div>
               <label className="text-xs font-semibold text-zinc-300 block mb-2">
@@ -144,7 +174,7 @@ export const ReportPostModal: React.FC<ReportPostModalProps> = ({
                         : 'bg-black/25 border-white/[0.07] text-zinc-400 hover:text-white hover:border-white/[0.16]'
                     }`}
                   >
-                    <span className="text-sm">{item.icon}</span>
+                    <span className="c4e-glyph text-sm">{item.icon}</span>
                     <span className="flex-1">{language === 'tr' ? item.label_tr : item.label_en}</span>
                     <span
                       className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${

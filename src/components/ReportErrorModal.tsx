@@ -30,6 +30,12 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
   const [logs, setLogs] = useState(initialLogs);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  /*
+   * Gönderim başarısız olduğunda kullanıcıya SÖYLENECEK metin. Daha önce böyle bir şey
+   * yoktu: `catch` bloğu yalnızca `console.error` yazıyordu, pencere açık kalıyor ve
+   * kullanıcı neden bir şey olmadığını anlamıyordu.
+   */
+  const [failureText, setFailureText] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -39,6 +45,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
       setLogs(initialLogs || '');
       setIsSuccess(false);
       setIsSubmitting(false);
+      setFailureText(null);
     }
   }, [isOpen, initialErrorType, initialLocation, initialDescription, initialLogs]);
 
@@ -51,6 +58,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
     }
 
     setIsSubmitting(true);
+    setFailureText(null);
     try {
       // Auto-collect technical environment diagnostics if logs are empty
       let finalLogs = logs.trim();
@@ -68,7 +76,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
         );
       }
 
-      await reportSystemErrorInSupabase({
+      const result = await reportSystemErrorInSupabase({
         error_type: errorType,
         location: location.trim() || 'Genel Platform',
         description: description.trim() || 'Kullanıcı tarafından hata bildirimi.',
@@ -78,6 +86,21 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
         reporter_avatar: currentUser.avatar_url
       });
 
+      /*
+       * SONUCU OKU. Burada sonuç hiç okunmuyordu ve ekran her zaman "İletildi" diyordu.
+       * Kayıt yerel önbelleğe her hâlükârda yazılıyor, bu yüzden sunucuya ulaşamama
+       * durumu "kayboldu" değil "henüz gitmedi" olarak anlatılıyor — kullanıcıya yalan
+       * söylemeden, paniğe de düşürmeden.
+       */
+      if (!result.success) {
+        setFailureText(
+          language === 'tr'
+            ? `Bildirim sunucuya ulaşmadı${result.error ? ` (${result.error})` : ''}. Kayıt cihazında tutuldu; bağlantı döndüğünde tekrar deneyin.`
+            : `The report did not reach the server${result.error ? ` (${result.error})` : ''}. It was kept on this device; try again when you are back online.`
+        );
+        return;
+      }
+
       setIsSuccess(true);
       setTimeout(() => {
         setIsSuccess(false);
@@ -85,6 +108,11 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
       }, 2000);
     } catch (err) {
       console.error('Hata bildirilirken sorun oluştu:', err);
+      setFailureText(
+        language === 'tr'
+          ? `Bildirim gönderilemedi: ${err instanceof Error ? err.message : String(err)}`
+          : `Could not send the report: ${err instanceof Error ? err.message : String(err)}`
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -136,6 +164,18 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            {/* Gönderim başarısızsa sebebi burada duruyor; pencere kapanmıyor ki
+                kullanıcı yazdıklarını kaybetmeden tekrar deneyebilsin. */}
+            {failureText && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-xs leading-relaxed text-red-200"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-400" />
+                <span className="user-text">{failureText}</span>
+              </div>
+            )}
+
             {/* Error Type Selector */}
             <div>
               <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
@@ -160,7 +200,7 @@ export const ReportErrorModal: React.FC<ReportErrorModalProps> = ({
                         : 'bg-black/25 border-white/[0.07] text-zinc-400 hover:text-white hover:border-white/[0.16]'
                     }`}
                   >
-                    <span>{item.icon}</span>
+                    <span className="c4e-glyph">{item.icon}</span>
                     <span className="truncate">{item.label}</span>
                   </button>
                 ))}
